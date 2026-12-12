@@ -10,6 +10,8 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { OptionSheet } from '@/components/sheets/option-sheet';
 import {
+  DIAGNOSIS_CODES,
+  diagnosisLabel,
   LAB_NAMES,
   RULE_KINDS,
   SEXES,
@@ -19,6 +21,7 @@ import {
   type RuleKind,
   type Sex,
   ruleSummary,
+  takesConditionCodes,
 } from '@/lib/research-studies';
 import { useAppTheme } from '@/theme/theme-context';
 
@@ -38,7 +41,7 @@ export function CriterionRowEditor({
   onRemove: () => void;
 }) {
   const theme = useAppTheme();
-  const [picker, setPicker] = useState<'kind' | 'name' | null>(null);
+  const [picker, setPicker] = useState<'kind' | 'name' | 'code' | null>(null);
   const set = (patch: Partial<EditableCriterion>) => onChange({ ...row, ...patch });
   const names = row.ruleKind === 'lab' ? LAB_NAMES : row.ruleKind === 'vital' ? VITAL_NAMES : null;
   const input = [styles.input, { backgroundColor: theme.inputBackground, color: theme.primaryText, borderRadius: theme.isEditorial ? 2 : 8 }];
@@ -122,12 +125,47 @@ export function CriterionRowEditor({
         <Text style={[styles.hint, { color: theme.tertiaryText }]}>AI reads the chart for this one.</Text>
       )}
 
+      {takesConditionCodes(row) ? (
+        <View style={styles.codes}>
+          <Text style={[styles.label, { color: theme.primaryText }]}>Required diagnosis</Text>
+          <View style={styles.ruleRow}>
+            {row.conditionCodes.map((code) => (
+              <Pressable
+                key={code}
+                onPress={() => set({ conditionCodes: row.conditionCodes.filter((c) => c !== code) })}
+                accessibilityLabel={`Remove ${diagnosisLabel(code)}`}
+                style={[styles.codeChip, { backgroundColor: theme.accentSoft, borderRadius: theme.isEditorial ? 2 : 999 }]}>
+                <Text style={{ color: theme.primaryText, fontSize: 13 }}>{diagnosisLabel(code)}</Text>
+                <Icon name="xmark" size={11} color={theme.secondaryText} />
+              </Pressable>
+            ))}
+            <Pressable
+              onPress={() => setPicker('code')}
+              style={[styles.codeChip, { borderWidth: 1, borderColor: theme.divider, borderRadius: theme.isEditorial ? 2 : 999 }]}>
+              <Icon name="plus" size={11} color={theme.accent} />
+              <Text style={{ color: theme.accent, fontSize: 13 }}>Add diagnosis</Text>
+            </Pressable>
+          </View>
+          <Text style={[styles.hint, { color: theme.tertiaryText }]}>
+            Patients whose chart never mentions this diagnosis are placed in Unlikely without an AI check.
+          </Text>
+        </View>
+      ) : null}
+
       {row.quote ? (
         <Text style={[styles.quote, { color: theme.secondaryText, borderLeftColor: theme.divider }]}>
           Protocol: &ldquo;{row.quote}&rdquo;
         </Text>
       ) : null}
 
+      <OptionSheet<string>
+        visible={picker === 'code'}
+        title="Required diagnosis"
+        options={DIAGNOSIS_CODES.filter((d) => !row.conditionCodes.includes(d.value)).map((d) => ({ label: d.label, value: d.value }))}
+        selected=""
+        onSelect={(code) => set({ conditionCodes: [...row.conditionCodes, code] })}
+        onClose={() => setPicker(null)}
+      />
       <OptionSheet<string>
         visible={picker === 'kind'}
         title="Checked by"
@@ -161,6 +199,11 @@ export function CriterionView({ criterion, index }: { criterion: Criterion; inde
           {criterion.text}
         </Text>
         <Text style={[styles.hint, { color: theme.secondaryText }]}>{rule ? `Rule: ${rule}` : 'AI reads the chart'}</Text>
+        {takesConditionCodes(criterion) && criterion.conditionCodes?.length ? (
+          <Text style={[styles.hint, { color: theme.secondaryText }]}>
+            Required diagnosis: {criterion.conditionCodes.map(diagnosisLabel).join(' or ')}
+          </Text>
+        ) : null}
         {criterion.quote ? (
           <Text style={[styles.quote, { color: theme.secondaryText, borderLeftColor: theme.divider }]}>
             Protocol: &ldquo;{criterion.quote}&rdquo;
@@ -244,5 +287,7 @@ const styles = StyleSheet.create({
   segment: { paddingHorizontal: 12, paddingVertical: 6 },
   iconButton: { padding: 6 },
   disabled: { opacity: 0.3 },
+  codes: { gap: 6 },
+  codeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5 },
   viewRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 8 },
 });

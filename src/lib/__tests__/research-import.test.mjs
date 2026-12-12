@@ -22,15 +22,15 @@ import {
 
 // MARK: - size
 
-test('the limit is 10 MB', () => {
-  assert.equal(MAX_CSV_BYTES, 10 * 1024 * 1024);
+test('the limit is 25 MB', () => {
+  assert.equal(MAX_CSV_BYTES, 25 * 1024 * 1024);
 });
 
-test('fileSizeProblem refuses empty and > 10 MB files, allows exactly 10 MB', () => {
+test('fileSizeProblem refuses empty and > 25 MB files, allows exactly 25 MB', () => {
   assert.equal(fileSizeProblem(MAX_CSV_BYTES), null);
   assert.equal(fileSizeProblem(1234), null);
-  assert.match(fileSizeProblem(MAX_CSV_BYTES + 1), /up to 10 MB/);
-  assert.match(fileSizeProblem(25 * 1024 * 1024), /25\.0 MB/);
+  assert.match(fileSizeProblem(MAX_CSV_BYTES + 1), /up to 25 MB/);
+  assert.match(fileSizeProblem(30 * 1024 * 1024), /30\.0 MB/);
   assert.match(fileSizeProblem(0), /empty/);
 });
 

@@ -57,7 +57,7 @@ export function CsvFilePicker({ onPick, disabled }: { onPick: (file: PickedCsv) 
     <View style={styles.inner}>
       <Icon name="square.and.arrow.down" size={28} color={theme.accent} />
       <Text style={[styles.title, { color: theme.primaryText }]}>Drop a CSV file here</Text>
-      <Text style={[styles.hint, { color: theme.secondaryText }]}>or choose one from this computer. Up to 10 MB.</Text>
+      <Text style={[styles.hint, { color: theme.secondaryText }]}>or choose one from this computer. Up to 25 MB.</Text>
       <ThemedButton title="Choose file" kind="quiet" onPress={() => input.current?.click()} disabled={disabled} />
       {createElement('input', {
         ref: input,

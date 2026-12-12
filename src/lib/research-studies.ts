@@ -63,13 +63,74 @@ export const RULE_KINDS: { value: RuleKind | ''; label: string }[] = [
   { value: 'vital', label: 'Vital sign' },
 ];
 
+/**
+ * Diagnosis codes a chart fact can carry (backend criteria.js DIAGNOSIS_CODES:
+ * extraction.js CONDITION_CODES minus "other"), with plain labels.
+ */
+export const DIAGNOSIS_CODES: { value: string; label: string }[] = [
+  { value: 't2dm', label: 'Type 2 diabetes' },
+  { value: 't1dm', label: 'Type 1 diabetes' },
+  { value: 'gdm', label: 'Gestational diabetes' },
+  { value: 'prediabetes', label: 'Prediabetes' },
+  { value: 'htn', label: 'High blood pressure' },
+  { value: 'hld', label: 'High cholesterol' },
+  { value: 'obesity', label: 'Obesity' },
+  { value: 'mash', label: 'MASH/NASH' },
+  { value: 'nafld', label: 'Fatty liver (NAFLD)' },
+  { value: 'copd', label: 'COPD' },
+  { value: 'asthma', label: 'Asthma' },
+  { value: 'gerd', label: 'GERD/reflux' },
+  { value: 'oa', label: 'Osteoarthritis' },
+  { value: 'ra', label: 'Rheumatoid arthritis' },
+  { value: 'psoriasis', label: 'Psoriasis' },
+  { value: 'migraine', label: 'Migraine' },
+  { value: 'mdd', label: 'Depression' },
+  { value: 'anxiety', label: 'Anxiety' },
+  { value: 'afib', label: 'Atrial fibrillation' },
+  { value: 'cad', label: 'Coronary artery disease' },
+  { value: 'hf', label: 'Heart failure' },
+  { value: 'stroke', label: 'Stroke' },
+  { value: 'dvt', label: 'DVT/blood clot' },
+  { value: 'ckd3', label: 'Kidney disease stage 3' },
+  { value: 'ckd4', label: 'Kidney disease stage 4' },
+  { value: 'alzheimers', label: "Alzheimer's" },
+  { value: 'osteoporosis', label: 'Osteoporosis' },
+  { value: 'hypothyroidism', label: 'Underactive thyroid' },
+  { value: 'breast_cancer', label: 'Breast cancer' },
+  { value: 'prostate_cancer', label: 'Prostate cancer' },
+  { value: 'colon_cancer', label: 'Colon cancer' },
+  { value: 'lung_cancer', label: 'Lung cancer' },
+];
+
+export function diagnosisLabel(code: string): string {
+  return DIAGNOSIS_CODES.find((d) => d.value === code)?.label ?? code.replace(/_/g, ' ');
+}
+
 export interface Criterion {
   id: string;
   type: 'inclusion' | 'exclusion';
   text: string;
   check: 'code' | 'ai';
   rule: CriterionRule | null;
+  /**
+   * Inclusion AI criteria only: the diagnosis codes the patient must have.
+   * Matching skips the AI (→ Unlikely) for charts that never mention any of
+   * them, so dropping this on save makes matching much more expensive. The
+   * server empties it for exclusions and code rules.
+   */
+  conditionCodes?: string[];
   quote: string | null;
+}
+
+/** Codes kept as-is (the server filters to the codes it knows), de-duplicated. */
+function cleanCodes(codes: unknown): string[] {
+  if (!Array.isArray(codes)) return [];
+  return [...new Set(codes.filter((c): c is string => typeof c === 'string' && /^[a-z0-9_]{1,40}$/.test(c)))];
+}
+
+/** Whether a row can carry required diagnosis codes. */
+export function takesConditionCodes(c: { type: 'inclusion' | 'exclusion'; ruleKind?: RuleKind | ''; rule?: CriterionRule | null }): boolean {
+  return c.type === 'inclusion' && !(c.ruleKind ?? c.rule?.kind);
 }
 
 /** One editor row. Numbers stay as typed text until saved. */
@@ -86,6 +147,8 @@ export interface EditableCriterion {
   max: string;
   withinMonths: string;
   allowed: Sex[];
+  /** Kept on the row even while it's hidden (exclusion / rule), sent only when it applies. */
+  conditionCodes: string[];
 }
 
 const LAB_SET = new Set<string>(LAB_NAMES.map((l) => l.value));
@@ -113,11 +176,12 @@ export function toEditable(c: Criterion): EditableCriterion {
     max: r && r.kind !== 'sex' ? numText(r.max) : '',
     withinMonths: r && (r.kind === 'lab' || r.kind === 'vital') ? numText(r.withinMonths) : '',
     allowed: r?.kind === 'sex' ? [...r.allowed] : [],
+    conditionCodes: cleanCodes(c.conditionCodes),
   };
 }
 
 export function blankCriterion(type: 'inclusion' | 'exclusion' = 'inclusion'): EditableCriterion {
-  return { key: newRowKey(), id: '', type, text: '', quote: null, ruleKind: '', name: '', min: '', max: '', withinMonths: '', allowed: [] };
+  return { key: newRowKey(), id: '', type, text: '', quote: null, ruleKind: '', name: '', min: '', max: '', withinMonths: '', allowed: [], conditionCodes: [] };
 }
 
 /** "" → null; a number → it; anything else → NaN (an error). */
@@ -160,7 +224,9 @@ export function fromEditable(e: EditableCriterion, index: number): { criterion: 
     }
   }
   const id = e.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || `c${index + 1}`;
-  return { criterion: { id, type: e.type, text, check: rule ? 'code' : 'ai', rule, quote: e.quote } };
+  // Mirrors the server: only an inclusion with no code rule keeps its codes.
+  const conditionCodes = !rule && e.type === 'inclusion' ? cleanCodes(e.conditionCodes) : [];
+  return { criterion: { id, type: e.type, text, check: rule ? 'code' : 'ai', rule, conditionCodes, quote: e.quote } };
 }
 
 /** The whole editor → criteria to PUT (ids made unique), or the first row's error. */
@@ -191,7 +257,9 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 /** Same checklist (order, type, text, rule)? Quotes don't count. */
 export function sameCriteria(a: Criterion[] | null | undefined, b: Criterion[] | null | undefined): boolean {
   const strip = (list: Criterion[] | null | undefined) =>
-    JSON.stringify((list ?? []).map((c) => ({ type: c.type, text: c.text.trim(), rule: c.rule })));
+    JSON.stringify(
+      (list ?? []).map((c) => ({ type: c.type, text: c.text.trim(), rule: c.rule, codes: [...cleanCodes(c.conditionCodes)].sort() })),
+    );
   return strip(a) === strip(b);
 }
 

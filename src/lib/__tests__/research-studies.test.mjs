@@ -10,6 +10,8 @@ import {
   callOutcomeBody,
   checklistRows,
   criteriaStatus,
+  DIAGNOSIS_CODES,
+  diagnosisLabel,
   factSummary,
   findQuote,
   formatCallback,
@@ -26,6 +28,7 @@ import {
   reviewBody,
   ruleSummary,
   sameCriteria,
+  takesConditionCodes,
   toDateTimeLocal,
   toEditable,
 } from '../research-studies.ts';
@@ -37,7 +40,7 @@ const row = (over = {}) => ({ ...blankCriterion('inclusion'), text: 'Type 2 diab
 test('a row without a rule is an AI check', () => {
   const r = fromEditable(row({ id: 'c1', quote: 'T2DM ≥ 6 months' }), 0);
   assert.deepEqual(r, {
-    criterion: { id: 'c1', type: 'inclusion', text: 'Type 2 diabetes', check: 'ai', rule: null, quote: 'T2DM ≥ 6 months' },
+    criterion: { id: 'c1', type: 'inclusion', text: 'Type 2 diabetes', check: 'ai', rule: null, conditionCodes: [], quote: 'T2DM ≥ 6 months' },
   });
 });
 
@@ -49,6 +52,7 @@ test('age, lab, vital and sex rules become code checks', () => {
     text: 'Type 2 diabetes',
     check: 'code',
     rule: { kind: 'lab', name: 'a1c', min: 7, max: 10.5, withinMonths: 6 },
+    conditionCodes: [],
     quote: null,
   });
   assert.deepEqual(fromEditable(row({ ruleKind: 'vital', name: 'bmi', min: '', max: '40' }), 0).criterion.rule, {
@@ -84,12 +88,59 @@ test('normalizeCriteria numbers errors by row and makes ids unique', () => {
 });
 
 test('toEditable round-trips a stored criterion', () => {
-  const stored = { id: 'c4', type: 'exclusion', text: 'eGFR below 30', check: 'code', rule: { kind: 'lab', name: 'egfr', min: null, max: 30, withinMonths: 12 }, quote: 'eGFR < 30' };
+  const stored = { id: 'c4', type: 'exclusion', text: 'eGFR below 30', check: 'code', rule: { kind: 'lab', name: 'egfr', min: null, max: 30, withinMonths: 12 }, conditionCodes: [], quote: 'eGFR < 30' };
   const e = toEditable(stored);
   assert.equal(e.max, '30');
   assert.equal(e.min, '');
   assert.deepEqual(fromEditable(e, 3).criterion, stored);
   assert.notEqual(toEditable(stored).key, e.key);
+});
+
+test('conditionCodes survive edit, reorder and save (drafted row → edit text → payload)', () => {
+  const drafted = [
+    { id: 'c1', type: 'inclusion', text: 'Adults 18-75', check: 'code', rule: { kind: 'age', min: 18, max: 75 }, conditionCodes: [], quote: 'Age 18–75' },
+    { id: 'c2', type: 'inclusion', text: 'Type 2 diabetes', check: 'ai', rule: null, conditionCodes: ['t2dm'], quote: 'T2DM' },
+    { id: 'c3', type: 'inclusion', text: 'MASH or fatty liver', check: 'ai', rule: null, conditionCodes: ['mash', 'nafld'], quote: 'NASH' },
+  ];
+  let rows = drafted.map(toEditable);
+  rows = rows.map((r) => (r.id === 'c2' ? { ...r, text: 'Type 2 diabetes for at least 6 months' } : r));
+  rows = moveItem(rows, 2, 0);
+  const out = normalizeCriteria(rows);
+  assert.deepEqual(out.criteria.map((c) => [c.id, c.conditionCodes]), [
+    ['c3', ['mash', 'nafld']],
+    ['c1', []],
+    ['c2', ['t2dm']],
+  ]);
+  assert.equal(out.criteria[2].text, 'Type 2 diabetes for at least 6 months');
+});
+
+test('conditionCodes only go out on inclusion AI rows, but the row keeps them', () => {
+  const r = toEditable({ id: 'c2', type: 'inclusion', text: 'T2D', check: 'ai', rule: null, conditionCodes: ['t2dm', 't2dm'], quote: null });
+  assert.deepEqual(r.conditionCodes, ['t2dm']);
+  const asExclusion = { ...r, type: 'exclusion' };
+  assert.deepEqual(fromEditable(asExclusion, 0).criterion.conditionCodes, []);
+  assert.deepEqual(asExclusion.conditionCodes, ['t2dm']); // still on the row
+  assert.deepEqual(fromEditable({ ...asExclusion, type: 'inclusion' }, 0).criterion.conditionCodes, ['t2dm']);
+  assert.deepEqual(fromEditable({ ...r, ruleKind: 'age', min: '18' }, 0).criterion.conditionCodes, []);
+  assert.deepEqual(toEditable({ id: 'x', type: 'inclusion', text: 'x', check: 'ai', rule: null, quote: null }).conditionCodes, []);
+  assert.equal(takesConditionCodes(r), true);
+  assert.equal(takesConditionCodes(asExclusion), false);
+  assert.equal(takesConditionCodes({ ...r, ruleKind: 'lab' }), false);
+  assert.equal(takesConditionCodes({ type: 'inclusion', rule: { kind: 'age', min: 1, max: null } }), false);
+});
+
+test('a change in required diagnosis counts as a draft change', () => {
+  const a = [{ id: 'c1', type: 'inclusion', text: 'T2D', check: 'ai', rule: null, conditionCodes: ['t2dm'], quote: null }];
+  assert.equal(sameCriteria(a, [{ ...a[0], conditionCodes: ['t2dm'] }]), true);
+  assert.equal(sameCriteria(a, [{ ...a[0], conditionCodes: ['t2dm', 'prediabetes'] }]), false);
+  assert.equal(sameCriteria([{ ...a[0], conditionCodes: undefined }], [{ ...a[0], conditionCodes: [] }]), true);
+});
+
+test('diagnosis codes match the backend list and read plainly', () => {
+  assert.equal(DIAGNOSIS_CODES.length, 32);
+  assert.ok(!DIAGNOSIS_CODES.some((d) => d.value === 'other'));
+  assert.equal(diagnosisLabel('nafld'), 'Fatty liver (NAFLD)');
+  assert.equal(diagnosisLabel('new_code'), 'new code');
 });
 
 test('parseNumberInput', () => {

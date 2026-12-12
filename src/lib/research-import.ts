@@ -114,8 +114,8 @@ export interface MergeReview {
 
 // MARK: - File size
 
-/** The backend refuses bodies over 10 MB (express.text limit "10mb"). */
-export const MAX_CSV_BYTES = 10 * 1024 * 1024;
+/** The backend refuses bodies over 25 MB (express.text limit "25mb"). */
+export const MAX_CSV_BYTES = 25 * 1024 * 1024;
 
 /** UTF-8 byte length of `text` (what the upload sends). */
 export function utf8ByteLength(text: string): number {
@@ -146,7 +146,7 @@ export function fileSizeProblem(bytes: number | null | undefined): string | null
   if (bytes == null || !Number.isFinite(bytes)) return null; // unknown: checked again after reading
   if (bytes <= 0) return 'This file is empty.';
   if (bytes > MAX_CSV_BYTES) {
-    return `This file is ${formatFileSize(bytes)}. Files can be up to 10 MB: split it into smaller files and import each one.`;
+    return `This file is ${formatFileSize(bytes)}. Files can be up to 25 MB: split it into smaller files and import each one.`;
   }
   return null;
 }

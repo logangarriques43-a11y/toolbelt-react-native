@@ -43,7 +43,7 @@ export function createImport(sourceKind: SourceKind, fileName: string): Promise<
   return api.post<ImportJob>('/research/imports', { sourceKind, fileName });
 }
 
-/** Upload the CSV text itself (text/csv, up to 10 MB). */
+/** Upload the CSV text itself (text/csv, up to 25 MB). */
 export function uploadImportFile(jobId: string, csvText: string): Promise<FileUploadResult> {
   return api.putText<FileUploadResult>(`/research/imports/${encodeURIComponent(jobId)}/file`, csvText, 'text/csv');
 }

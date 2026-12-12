@@ -1,6 +1,6 @@
 /**
  * Research → Import patients. Three steps, coordinators only:
- *   1. source type + CSV file (checked against 10 MB before upload)
+ *   1. source type + CSV file (checked against 25 MB before upload)
  *   2. column mapping: header → field, low-confidence hints, sample values
  *   3. run → plain-language summary of what the import did
  *
@@ -117,7 +117,7 @@ export default function ResearchImport() {
       if (!mounted.current) return;
       setError(
         e instanceof ApiError && e.status === 413
-          ? 'This file is larger than 10 MB. Split it into smaller files and import each one.'
+          ? 'This file is larger than 25 MB. Split it into smaller files and import each one.'
           : errorMessage(e, "Couldn't upload the file."),
       );
     } finally {

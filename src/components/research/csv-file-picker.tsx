@@ -35,7 +35,7 @@ export function CsvFilePicker({ onPick, disabled }: { onPick: (file: PickedCsv) 
   };
   return (
     <View style={styles.box}>
-      <Text style={[styles.hint, { color: theme.secondaryText }]}>CSV files up to 10 MB.</Text>
+      <Text style={[styles.hint, { color: theme.secondaryText }]}>CSV files up to 25 MB.</Text>
       <ThemedButton title="Choose CSV file" icon="square.and.arrow.down" kind="inverse" onPress={choose} disabled={disabled} />
     </View>
   );
