@@ -7,8 +7,21 @@
 
 import { useQuery } from '@tanstack/react-query';
 
-import { listMergeReviews } from '@/api/research';
+import {
+  getFunnel,
+  getMatchCounts,
+  getPatientProfile,
+  getResearchJob,
+  getSourceRecord,
+  getStudy,
+  listCallQueue,
+  listMatches,
+  listMergeReviews,
+  listPatientMatches,
+  listStudies,
+} from '@/api/research';
 import { useSession } from '@/context/session';
+import { JOB_POLL_MS, jobRunning, type Tier } from '@/lib/research-studies';
 
 export const PATIENT_DATA_QUERY = {
   staleTime: 0,
@@ -20,6 +33,16 @@ export const PATIENT_DATA_QUERY = {
 export const researchDataKeys = {
   mergeReviews: (uid: string | null, status: 'open' | 'merged' | 'separate') =>
     ['research', uid, 'merge-reviews', status] as const,
+  studies: (uid: string | null) => ['research', uid, 'studies'] as const,
+  study: (uid: string | null, id: string) => ['research', uid, 'study', id] as const,
+  matchCounts: (uid: string | null, studyId: string) => ['research', uid, 'match-counts', studyId] as const,
+  matches: (uid: string | null, studyId: string, tier: Tier) => ['research', uid, 'matches', studyId, tier] as const,
+  patient: (uid: string | null, id: string) => ['research', uid, 'patient', id] as const,
+  patientMatches: (uid: string | null, id: string) => ['research', uid, 'patient-matches', id] as const,
+  sourceRecord: (uid: string | null, id: string) => ['research', uid, 'source-record', id] as const,
+  job: (uid: string | null, id: string) => ['research', uid, 'job', id] as const,
+  callQueue: (uid: string | null) => ['research', uid, 'call-queue'] as const,
+  funnel: (uid: string | null, studyId: string) => ['research', uid, 'funnel', studyId] as const,
 };
 
 /** Open merge reviews (possible duplicates). `enabled` = the user has research access. */
@@ -29,6 +52,98 @@ export function useOpenMergeReviews(enabled: boolean) {
     queryKey: researchDataKeys.mergeReviews(uid, 'open'),
     queryFn: () => listMergeReviews('open'),
     enabled: enabled && !!uid,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+export function useStudies(enabled = true) {
+  const { uid } = useSession();
+  return useQuery({ queryKey: researchDataKeys.studies(uid), queryFn: listStudies, enabled: enabled && !!uid, ...PATIENT_DATA_QUERY });
+}
+
+export function useStudy(studyId: string) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.study(uid, studyId),
+    queryFn: () => getStudy(studyId),
+    enabled: !!uid && !!studyId,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+export function useMatchCounts(studyId: string, enabled = true) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.matchCounts(uid, studyId),
+    queryFn: () => getMatchCounts(studyId),
+    enabled: enabled && !!uid && !!studyId,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+export function useMatches(studyId: string, tier: Tier, enabled = true) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.matches(uid, studyId, tier),
+    queryFn: () => listMatches(studyId, { tier, limit: 200 }),
+    enabled: enabled && !!uid && !!studyId,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+export function usePatientProfile(patientId: string) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.patient(uid, patientId),
+    queryFn: () => getPatientProfile(patientId),
+    enabled: !!uid && !!patientId,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+export function usePatientMatches(patientId: string) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.patientMatches(uid, patientId),
+    queryFn: () => listPatientMatches(patientId),
+    enabled: !!uid && !!patientId,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+export function useSourceRecord(recordId: string | null) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.sourceRecord(uid, recordId ?? ''),
+    queryFn: () => getSourceRecord(recordId ?? ''),
+    enabled: !!uid && !!recordId,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+/** A background research job, polled every few seconds while it runs. */
+export function useResearchJob(jobId: string | null) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.job(uid, jobId ?? ''),
+    queryFn: () => getResearchJob(jobId ?? ''),
+    enabled: !!uid && !!jobId,
+    ...PATIENT_DATA_QUERY,
+    refetchInterval: (q) => (q.state.error || (q.state.data && !jobRunning(q.state.data)) ? false : JOB_POLL_MS),
+  });
+}
+
+export function useCallQueue(enabled: boolean) {
+  const { uid } = useSession();
+  return useQuery({ queryKey: researchDataKeys.callQueue(uid), queryFn: listCallQueue, enabled: enabled && !!uid, ...PATIENT_DATA_QUERY });
+}
+
+export function useFunnel(studyId: string) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.funnel(uid, studyId),
+    queryFn: () => getFunnel(studyId),
+    enabled: !!uid && !!studyId,
     ...PATIENT_DATA_QUERY,
   });
 }

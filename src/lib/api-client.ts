@@ -56,6 +56,8 @@ interface RequestOptions {
   query?: Query;
   /** A non-JSON body sent as-is (e.g. a CSV upload). Wins over `body`. */
   text?: { content: string; contentType: string };
+  /** Return a 2xx body as raw text instead of parsed JSON (e.g. a CSV download). */
+  rawText?: boolean;
 }
 
 function buildUrl(base: string, path: string, query?: Query): string {
@@ -89,6 +91,7 @@ interface RawResponse {
   status: number;
   ok: boolean;
   body: unknown;
+  text: string;
 }
 
 async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
@@ -96,7 +99,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
   const uid = user?.uid ?? null;
   const token = await user?.getIdToken();
 
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: opts.rawText ? '*/*' : 'application/json' };
   let body: string | undefined;
   if (opts.text) {
     headers['Content-Type'] = opts.text.contentType;
@@ -117,7 +120,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
       throw new ApiError(0, e instanceof Error ? e.message : 'Network request failed', 'network');
     }
     const text = await res.text();
-    return { status: res.status, ok: res.ok, body: text ? safeParse(text) : null };
+    return { status: res.status, ok: res.ok, body: text ? safeParse(text) : null, text };
   };
 
   let raw: RawResponse;
@@ -158,6 +161,8 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     throw new ApiError(status, msg, (json as { code?: string })?.code, json);
   }
 
+  if (opts.rawText) return raw.text as T;
+
   // Envelope-agnostic: unwrap `.data` when present, else return the bare body.
   const payload = (json as { data?: unknown })?.data ?? json;
   return payload as T;
@@ -175,6 +180,8 @@ export const api = {
   get: <T>(path: string, query?: Query) => request<T>('GET', path, { query }),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),
+  /** GET a non-JSON body (e.g. a CSV download) as text. Errors are handled as usual. */
+  getText: (path: string, query?: Query) => request<string>('GET', path, { query, rawText: true }),
   /** PUT a text body (not JSON) with its own content type, e.g. `text/csv`. */
   putText: <T>(path: string, content: string, contentType: string) =>
     request<T>('PUT', path, { text: { content, contentType } }),
