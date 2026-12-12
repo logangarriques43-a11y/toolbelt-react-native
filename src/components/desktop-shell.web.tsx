@@ -21,11 +21,12 @@ import { Icon, type SFSymbol } from '@/components/icon';
 import { usePermissions } from '@/context/permissions-store';
 import { useSession } from '@/context/session';
 import { useSMS } from '@/context/sms-store';
+import { useCellFeatures, useResearchAccess } from '@/hooks/use-cell';
 import { useTattooEntry } from '@/hooks/use-tattoo';
 import { ContentWidthContext } from '@/lib/content-width';
 import { initials, resolveDisplayName } from '@/lib/name';
 import { useIsDesktop } from '@/lib/use-desktop';
-import { WORKSPACE, type WorkspaceItem } from '@/lib/workspace-nav';
+import { RESEARCH_ITEM, WORKSPACE, type WorkspaceItem } from '@/lib/workspace-nav';
 import { useAppTheme } from '@/theme/theme-context';
 
 const SIDEBAR_WIDTH = 252;
@@ -102,8 +103,11 @@ function Sidebar() {
   const { can } = usePermissions();
   const { phoneNumber } = useSMS();
   const tattoo = useTattooEntry();
+  // Tools the account's cell doesn't run are left out, as tattoo is when off.
+  const { has } = useCellFeatures();
+  const research = useResearchAccess();
 
-  const allowed = (w: WorkspaceItem) => !w.permission || can(w.permission);
+  const allowed = (w: WorkspaceItem) => (!w.permission || can(w.permission)) && (!w.feature || has(w.feature));
   const workspace = WORKSPACE.filter(allowed);
   const pick = (route: string) => workspace.find((w) => pathOf(w.route) === route);
   const used = new Set<string>();
@@ -122,13 +126,18 @@ function Sidebar() {
         { icon: 'house.fill', title: 'Home', route: '/' },
         ...take('/appointments'),
         { icon: 'person.2.fill', title: 'Clients', route: '/clients' },
-        {
-          icon: 'bubble.left.and.text.bubble.right.fill',
-          title: 'AI texting',
-          // Once a number is live, the conversations are what owners come for.
-          route: smsActive ? '/sms-conversations' : '/sms-setup',
-          also: ['/sms-setup', '/sms-conversations', '/messages-settings'],
-        },
+        ...(research.available ? [{ icon: RESEARCH_ITEM.icon, title: RESEARCH_ITEM.title, route: RESEARCH_ITEM.route }] : []),
+        ...(has('aiSms')
+          ? [
+              {
+                icon: 'bubble.left.and.text.bubble.right.fill' as SFSymbol,
+                title: 'AI texting',
+                // Once a number is live, the conversations are what owners come for.
+                route: (smsActive ? '/sms-conversations' : '/sms-setup') as Href,
+                also: ['/sms-setup', '/sms-conversations', '/messages-settings'],
+              },
+            ]
+          : []),
         ...take('/accounting/invoices', '/payments'),
       ],
     },
@@ -143,7 +152,7 @@ function Sidebar() {
     {
       title: 'Grow',
       items: [
-        { icon: 'globe', title: 'Online booking', route: '/online-booking' },
+        ...(has('publicBooking') ? [{ icon: 'globe' as SFSymbol, title: 'Online booking', route: '/online-booking' as Href }] : []),
         ...(tattoo.visible
           ? [{ icon: 'paintbrush.fill' as SFSymbol, title: 'Tattoo Studio', route: '/tattoo' as Href }]
           : []),

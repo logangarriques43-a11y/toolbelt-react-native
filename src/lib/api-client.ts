@@ -1,7 +1,9 @@
 /**
  * API client — fetch wrapper over the backend (same host as the Swift app).
  *
- * - Prepends API_BASE_URL.
+ * - Prepends the signed-in account's cell base URL (cell-store.ts; the built-in
+ *   API_BASE_URL until the cell is known). A 409 `wrong_cell` answer records
+ *   the move and retries that request once (cell-routing.ts).
  * - Attaches the Firebase ID token as `Authorization: Bearer <token>`.
  * - Unwraps the response defensively: some domains return `{ status, data }`,
  *   others (e.g. /clients) return bare JSON — `json.data ?? json` handles both.
@@ -12,6 +14,8 @@
  */
 
 import { API_BASE_URL } from '@/config/api';
+import { baseUrlFor, CellRoutingError, withCellFollow } from '@/lib/cell-routing';
+import { blockHealthCell, cellRouteFor, recordCellRoute } from '@/lib/cell-store';
 import { auth } from '@/lib/firebase';
 
 export class ApiError extends Error {
@@ -52,8 +56,8 @@ interface RequestOptions {
   query?: Query;
 }
 
-function buildUrl(path: string, query?: Query): string {
-  let url = API_BASE_URL + path;
+function buildUrl(base: string, path: string, query?: Query): string {
+  let url = base + path;
   if (query) {
     // Manual query string — RN's URL/URLSearchParams support is inconsistent.
     const qs = Object.entries(query)
@@ -65,31 +69,73 @@ function buildUrl(path: string, query?: Query): string {
   return url;
 }
 
+/** Base URL for `uid`'s requests. Throws (as ApiError) when its cell is unusable. */
+function baseUrl(uid: string | null): string {
+  try {
+    return baseUrlFor(cellRouteFor(uid), API_BASE_URL);
+  } catch (e) {
+    throw cellError(e);
+  }
+}
+
+function cellError(e: unknown): ApiError {
+  const msg = e instanceof Error ? e.message : 'ToolBelt is unavailable right now.';
+  return new ApiError(503, msg, 'cell_unavailable');
+}
+
+interface RawResponse {
+  status: number;
+  ok: boolean;
+  body: unknown;
+}
+
 async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
-  const url = buildUrl(path, opts.query);
-  const token = await auth.currentUser?.getIdToken();
+  const user = auth.currentUser;
+  const uid = user?.uid ?? null;
+  const token = await user?.getIdToken();
 
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  let res: Response;
+  // Read the base URL per attempt: after a wrong_cell move the retry goes to the new cell.
+  const attempt = async (): Promise<RawResponse> => {
+    const url = buildUrl(baseUrl(uid), path, opts.query);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method,
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (e) {
+      throw new ApiError(0, e instanceof Error ? e.message : 'Network request failed', 'network');
+    }
+    const text = await res.text();
+    return { status: res.status, ok: res.ok, body: text ? safeParse(text) : null };
+  };
+
+  let raw: RawResponse;
   try {
-    res = await fetch(url, {
-      method,
-      headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    raw = await withCellFollow(attempt, async (route) => {
+      // Only a signed-in account has a cell; without a uid there is nothing to move.
+      if (!uid) throw new CellRoutingError('This account moved. Please sign in again.');
+      await recordCellRoute(uid, route);
     });
   } catch (e) {
-    throw new ApiError(0, e instanceof Error ? e.message : 'Network request failed', 'network');
+    if (e instanceof CellRoutingError) {
+      // The server says health but gave no usable address: stop every request
+      // for this account rather than letting any reach the standard cell.
+      if (uid && e.cell === 'health') blockHealthCell(uid);
+      throw cellError(e);
+    }
+    throw e;
   }
+  const { status, body: json } = raw;
 
-  const text = await res.text();
-  const json = text ? safeParse(text) : null;
-
-  if (!res.ok) {
-    if (res.status === 401) throw new ApiError(401, 'Unauthorized — please sign in again.', 'unauthorized', json);
-    if (res.status === 403 && (json as { code?: string })?.code === '2fa_required') {
+  if (!raw.ok) {
+    if (status === 401) throw new ApiError(401, 'Unauthorized — please sign in again.', 'unauthorized', json);
+    if (status === 403 && (json as { code?: string })?.code === '2fa_required') {
       const err = new ApiError(403, 'Two-factor authentication required.', '2fa_required', json);
       twoFactorListeners.forEach((l) => {
         try {
@@ -103,8 +149,8 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     const msg =
       (json as { message?: string; error?: string })?.message ||
       (json as { error?: string })?.error ||
-      `Request failed (${res.status})`;
-    throw new ApiError(res.status, msg, (json as { code?: string })?.code, json);
+      `Request failed (${status})`;
+    throw new ApiError(status, msg, (json as { code?: string })?.code, json);
   }
 
   // Envelope-agnostic: unwrap `.data` when present, else return the bare body.

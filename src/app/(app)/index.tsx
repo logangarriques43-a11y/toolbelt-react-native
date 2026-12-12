@@ -29,11 +29,12 @@ import { useServices } from '@/context/services-store';
 import { useSession } from '@/context/session';
 import { useSMS } from '@/context/sms-store';
 import { useStaff } from '@/context/staff-store';
+import { useCellFeatures, useResearchAccess } from '@/hooks/use-cell';
 import { useTattooEntry } from '@/hooks/use-tattoo';
 import { HELPER_DESTINATIONS, unavailableScreens } from '@/lib/helper-destinations';
 import { initials, resolveDisplayName } from '@/lib/name';
 import { useIsDesktop } from '@/lib/use-desktop';
-import { WORKSPACE } from '@/lib/workspace-nav';
+import { RESEARCH_ITEM, WORKSPACE, type WorkspaceItem } from '@/lib/workspace-nav';
 import type { Appointment } from '@/models/appointment';
 import type { Permission } from '@/models/permission';
 import { DISPLAY_FONT } from '@/theme/tokens';
@@ -51,7 +52,11 @@ export default function Dashboard() {
   const { role, can } = usePermissions();
   const desktop = useIsDesktop();
   const chat = useHelperChat();
-  const bookingPage = useQuery({ queryKey: ['booking-page'], queryFn: getBookingPage });
+  // Tools the account's cell doesn't run are left out (the health cell runs
+  // only core + research), the same way tattoo rows hide when it's off.
+  const { has } = useCellFeatures();
+  const research = useResearchAccess();
+  const bookingPage = useQuery({ queryKey: ['booking-page'], queryFn: getBookingPage, enabled: has('publicBooking') });
   const tattoo = useTattooEntry();
   const bookingLive = bookingPage.data?.isEnabled === true && !!bookingPage.data?.slug;
 
@@ -74,6 +79,10 @@ export default function Dashboard() {
   // are hidden from owners too, so a Play reviewer signing in as owner doesn't
   // see tiles for modules that aren't set up yet.
   const allowed = (p?: Permission) => !p || can(p);
+  const workspaceItems: WorkspaceItem[] = [
+    ...(research.available ? [RESEARCH_ITEM] : []),
+    ...WORKSPACE.filter((w) => allowed(w.permission) && (!w.feature || has(w.feature))),
+  ];
 
   const today = useMemo(
     () =>
@@ -156,7 +165,8 @@ export default function Dashboard() {
     </View>
   );
 
-  const helper = <HelperEntryCard onOpen={openHelper} />;
+  // The AI helper runs on Claude, which the health cell doesn't run.
+  const helper = has('claude') ? <HelperEntryCard onOpen={openHelper} /> : null;
 
   const todaySection = (
     <View style={styles.section}>
@@ -172,40 +182,70 @@ export default function Dashboard() {
     </View>
   );
 
-  const channels = (
+  // Each channel only where the cell runs it; no channels, no section.
+  const channelRows: { key: string; row: ReactNode }[] = [
+    ...(has('publicBooking')
+      ? [
+          {
+            key: 'booking',
+            row: (
+              <ListRow
+                icon="globe"
+                title="Online booking"
+                subtitle={bookingLive ? 'Clients can book from your page' : 'Let clients book from your page'}
+                trailing={<LivePill live={bookingLive} />}
+                onPress={() => router.push('/online-booking')}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(has('aiSms')
+      ? [
+          {
+            key: 'sms',
+            row: (
+              <ListRow
+                icon="bubble.left.and.text.bubble.right.fill"
+                title="AI texting"
+                subtitle={smsActive ? 'Clients can text your number to book' : 'Let clients book by text'}
+                trailing={<LivePill live={smsActive} />}
+                onPress={() => router.push('/sms-setup')}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(tattoo.visible
+      ? [
+          {
+            key: 'tattoo',
+            row: (
+              <ListRow
+                icon="paintbrush.fill"
+                title="Tattoo Studio"
+                subtitle={tattoo.enabled ? 'Requests and portfolios' : 'Take tattoo requests by text'}
+                trailing={<LivePill live={tattoo.enabled} />}
+                onPress={() => router.push('/tattoo')}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+  const channels = channelRows.length ? (
     <View style={styles.section}>
       <ThemedSectionHeader title="Channels" />
       <View style={theme.isEditorial ? null : theme.card}>
-        <ListRow
-          icon="globe"
-          title="Online booking"
-          subtitle={bookingLive ? 'Clients can book from your page' : 'Let clients book from your page'}
-          trailing={<LivePill live={bookingLive} />}
-          onPress={() => router.push('/online-booking')}
-        />
-        <Hairline inset />
-        <ListRow
-          icon="bubble.left.and.text.bubble.right.fill"
-          title="AI texting"
-          subtitle={smsActive ? 'Clients can text your number to book' : 'Let clients book by text'}
-          trailing={<LivePill live={smsActive} />}
-          onPress={() => router.push('/sms-setup')}
-        />
-        {tattoo.visible ? (
-          <>
-            <Hairline inset />
-            <ListRow
-              icon="paintbrush.fill"
-              title="Tattoo Studio"
-              subtitle={tattoo.enabled ? 'Requests and portfolios' : 'Take tattoo requests by text'}
-              trailing={<LivePill live={tattoo.enabled} />}
-              onPress={() => router.push('/tattoo')}
-            />
-          </>
-        ) : null}
+        {channelRows.map(({ key, row }, i) => (
+          <View key={key}>
+            {i > 0 ? <Hairline inset /> : null}
+            {row}
+          </View>
+        ))}
       </View>
     </View>
-  );
+  ) : null;
 
   const counts = (
     <View style={[styles.counts, theme.isEditorial ? null : theme.card]}>
@@ -226,13 +266,15 @@ export default function Dashboard() {
         style={styles.flex}
         onPress={() => router.push('/appointments/create')}
       />
-      <ThemedButton
-        title="Create invoice"
-        icon="doc.text.fill"
-        kind="quiet"
-        style={styles.flex}
-        onPress={() => router.push('/accounting/create-invoice')}
-      />
+      {has('payments') ? (
+        <ThemedButton
+          title="Create invoice"
+          icon="doc.text.fill"
+          kind="quiet"
+          style={styles.flex}
+          onPress={() => router.push('/accounting/create-invoice')}
+        />
+      ) : null}
     </View>
   );
 
@@ -240,7 +282,7 @@ export default function Dashboard() {
     <View style={styles.section}>
       <ThemedSectionHeader title="Workspace" />
       <View style={theme.isEditorial ? null : theme.card}>
-        {WORKSPACE.filter((w) => allowed(w.permission)).map((w, i) => (
+        {workspaceItems.map((w, i) => (
           <View key={w.title}>
             {i > 0 ? <Hairline inset /> : null}
             <ListRow icon={w.icon} title={w.title} onPress={() => router.push(w.route)} />
@@ -291,7 +333,7 @@ export default function Dashboard() {
           ...(allowed('manageSettings')
             ? [{ icon: 'gearshape.fill' as SFSymbol, title: 'Settings', onPress: () => router.push('/settings') }]
             : []),
-          ...(allowed('manageSettings')
+          ...(allowed('manageSettings') && has('payments')
             ? [{ icon: 'building.2.fill' as SFSymbol, title: 'Payout setup', onPress: () => router.push('/payout') }]
             : []),
           { icon: 'rectangle.portrait.and.arrow.right' as SFSymbol, title: 'Sign out', onPress: signOut, destructive: true },

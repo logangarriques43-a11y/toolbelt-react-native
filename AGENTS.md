@@ -23,6 +23,7 @@ Don't copy a block from another store or screen. Find or create the shared helpe
   - Show the failure to the user, and roll back optimistic changes.
   - Role checks fail closed: sign out or show an error. Never default to `'owner'`.
 - **Per-account data.** Every new query key or AsyncStorage key must either include the uid or be listed in `src/lib/user-data-keys.ts`. The session clears the query cache and those keys on sign-out.
+- **Patient data (research / health cell).** Research screens (`src/app/(app)/research/`) must never write patient data to AsyncStorage, localStorage or any persisted cache; fetch it, show it, drop it. Only the cell address and feature list (`src/lib/cell-store.ts`) may be stored.
 - **Optimistic lists.** Temp ids look like `optimistic-…`. Never send one to the server: wait for the create to finish (see `src/context/sales-store.tsx`).
 - **Formatting helpers.** Phones: `src/lib/phone.ts`. Names: `src/lib/name.ts`. Colors: `withOpacity` in `src/lib/color.ts`. Don't define local copies.
 - **UI tokens.** Colors come from `src/theme/tokens.ts` and `src/components/themed.tsx`. If a token is missing, add it there. Never assume white text on the accent color.

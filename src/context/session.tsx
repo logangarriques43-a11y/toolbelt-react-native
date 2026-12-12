@@ -21,6 +21,11 @@
  * registration, custom tokens) run through `runInteractive`, which tells the
  * auth listener to stand aside while the flow hydrates the session itself.
  *
+ * Cell: before the session hydrates, the account's cell (standard or health
+ * API) is loaded from the device and asked of the server (`refreshCellRoute`;
+ * awaited on interactive sign-in, in the background on a cold start).
+ * Sign-out forgets it. Rules: src/lib/cell-routing.ts.
+ *
  * Gates: `auth` (signed out) → `onboarding` (a password must be set first: staff
  * temporary password, or an owner who recovered with a backup code) → `app`.
  * Staff skip every owner gate (2FA / payout prompts are owner-only).
@@ -58,9 +63,11 @@ import {
 } from 'react';
 
 import { fetchBookingBusinessName, updateBusinessName } from '@/api/account';
+import { refreshCellRoute } from '@/api/cell';
 import { reportOnboardingComplete, reportSignup } from '@/api/onboarding';
 import { fetchStaffMe, markStaffPasswordChanged } from '@/api/staff';
 import { ApiError } from '@/lib/api-client';
+import { clearCellRoutes, loadStoredCellRoute } from '@/lib/cell-store';
 import { auth } from '@/lib/firebase';
 import { phoneHint, totpHint } from '@/lib/mfa-hints';
 import { clearSignupSource, getSignupSource } from '@/lib/signup-source';
@@ -277,6 +284,18 @@ async function loadStaff(user: User, interactive: boolean): Promise<StaffMember 
   }
 }
 
+/**
+ * Point the API client at this account's cell before anything else is fetched:
+ * the remembered route first, then the server's answer (awaited when
+ * `waitForServer`, else refreshed in the background). Never throws.
+ */
+async function prepareCell(uid: string, waitForServer: boolean): Promise<void> {
+  await loadStoredCellRoute(uid);
+  const refresh = refreshCellRoute(uid);
+  if (!waitForServer) return;
+  await withTimeout(refresh, 15_000).catch((e: unknown) => console.warn('[session] cell lookup timed out', e));
+}
+
 async function hydrate(user: User, interactive: boolean, expect?: SessionRole): Promise<SessionState> {
   const role = await detectRole(user);
   if (expect === 'staff' && role !== 'staff') {
@@ -371,12 +390,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const unsub = onAuthStateChanged(auth, (user) => {
       const uid = user?.uid ?? null;
       if (lastUid.current && lastUid.current !== uid) {
+        clearCellRoutes();
         queryClient.clear();
         void AsyncStorage.multiRemove(Object.values(USER_DATA_KEYS)).catch(() => {});
       }
       lastUid.current = uid;
 
       if (!user) {
+        clearCellRoutes();
         setState(INITIAL);
         setInitializing(false);
         return;
@@ -385,7 +406,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setInitializing(false);
         return;
       }
-      hydrate(user, false)
+      prepareCell(user.uid, false)
+        .then(() => hydrate(user, false))
         .then((next) => {
           if (auth.currentUser?.uid === user.uid) apply(next);
         })
@@ -422,6 +444,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       pending.current += 1;
       try {
         const user = await signIn();
+        await prepareCell(user.uid, true);
         const next = await hydrate(user, true, opts.expect);
         apply({ ...next, ...opts.extra });
       } catch (e) {

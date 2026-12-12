@@ -14,6 +14,7 @@ import { Icon } from '@/components/icon';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedIconTile } from '@/components/themed';
 import { usePermissions } from '@/context/permissions-store';
+import { useCellFeatures } from '@/hooks/use-cell';
 import { useTattooEntry } from '@/hooks/use-tattoo';
 import { useAppTheme } from '@/theme/theme-context';
 
@@ -21,21 +22,27 @@ export default function SpecialFeatures() {
   const router = useRouter();
   const { can } = usePermissions();
   const tattoo = useTattooEntry();
+  // Cards for tools the account's cell doesn't run are left out.
+  const { has } = useCellFeatures();
 
   return (
     <DashboardGradient>
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScreenHeader title="Our Special Features" />
         <ScrollView contentContainerStyle={styles.body}>
-          <Card icon="bubble.left.and.text.bubble.right.fill" title="AI SMS Scheduling" tag="Popular"
-            description="Let AI handle appointment bookings, reminders, and customer conversations via text message — 24/7."
-            onPress={() => router.push('/sms-setup')} />
+          {has('aiSms') ? (
+            <Card icon="bubble.left.and.text.bubble.right.fill" title="AI SMS Scheduling" tag="Popular"
+              description="Let AI handle appointment bookings, reminders, and customer conversations via text message — 24/7."
+              onPress={() => router.push('/sms-setup')} />
+          ) : null}
           <Card icon="calendar.badge.clock" title="Smart Calendar"
             description="Manage your appointments with automatic conflict detection, staff scheduling, and client reminders."
             onPress={() => router.push('/appointments')} />
-          <Card icon="globe" title="Online Booking Page"
-            description="Give your customers a professional booking page where they can self-schedule appointments anytime."
-            onPress={() => router.push('/online-booking')} />
+          {has('publicBooking') ? (
+            <Card icon="globe" title="Online Booking Page"
+              description="Give your customers a professional booking page where they can self-schedule appointments anytime."
+              onPress={() => router.push('/online-booking')} />
+          ) : null}
           {tattoo.visible ? (
             <Card icon="paintbrush.fill" title="Tattoo Studio"
               description="Take reference photos by text, keep artist portfolios, and match each request to the right artist."

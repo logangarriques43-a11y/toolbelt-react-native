@@ -23,6 +23,7 @@ import { BACKEND_ORIGIN } from '@/config/api';
 import { useBusinessSettings } from '@/context/business-settings-store';
 import { usePermissions } from '@/context/permissions-store';
 import { useSession } from '@/context/session';
+import { useCellFeatures } from '@/hooks/use-cell';
 import { useTattooEntry } from '@/hooks/use-tattoo';
 import { ApiError } from '@/lib/api-client';
 import { reminderTimingLabel } from '@/models/business-settings';
@@ -38,6 +39,10 @@ export default function Settings() {
   const { can } = usePermissions();
   const s = useBusinessSettings();
   const tattoo = useTattooEntry();
+  // Rows for tools the account's cell doesn't run are left out, as tattoo is when off.
+  const { has } = useCellFeatures();
+  const showPayoutSettings = can('manageSettings') && has('payments');
+  const showBilling = has('payments') || has('appStoreBilling');
   const [deleting, setDeleting] = useState(false);
 
   const open = (path: string) => WebBrowser.openBrowserAsync(`${BACKEND_ORIGIN}/${path}`);
@@ -115,10 +120,18 @@ export default function Settings() {
                 ))}
               </View>
             </View>
-            <Divider />
-            <Row icon="paintpalette.fill" title="Brand Colors & Logo" subtitle="Your booking page look" onPress={() => router.push('/online-booking')} />
-            <Divider />
-            <Row icon="textformat" title="Receipt & Invoice Branding" onPress={() => router.push('/settings/invoice-settings')} />
+            {has('publicBooking') ? (
+              <>
+                <Divider />
+                <Row icon="paintpalette.fill" title="Brand Colors & Logo" subtitle="Your booking page look" onPress={() => router.push('/online-booking')} />
+              </>
+            ) : null}
+            {has('payments') ? (
+              <>
+                <Divider />
+                <Row icon="textformat" title="Receipt & Invoice Branding" onPress={() => router.push('/settings/invoice-settings')} />
+              </>
+            ) : null}
           </Section>
 
           {/* Business Profile */}
@@ -128,8 +141,12 @@ export default function Settings() {
             <Row icon="clock.fill" title="Business Hours" onPress={() => router.push('/working-hours')} />
             <Divider />
             <Row icon="mappin.circle.fill" title="Business Address" color={iOSColors.red} onPress={() => router.push('/settings/business-address')} />
-            <Divider />
-            <Row icon="globe" title="Online Booking Page" onPress={() => router.push('/online-booking')} />
+            {has('publicBooking') ? (
+              <>
+                <Divider />
+                <Row icon="globe" title="Online Booking Page" onPress={() => router.push('/online-booking')} />
+              </>
+            ) : null}
             {tattoo.visible ? (
               <>
                 <Divider />
@@ -144,42 +161,54 @@ export default function Settings() {
             <Divider />
             <ToggleRow icon="envelope.fill" title="Email Notifications" value={s.emailEnabled} onChange={(v) => s.set('emailEnabled', v)} />
             <Divider />
-            <ToggleRow icon="message.fill" title="SMS Reminders to Clients" value={s.smsEnabled} onChange={(v) => s.set('smsEnabled', v)} />
-            <Divider />
+            {has('aiSms') ? (
+              <>
+                <ToggleRow icon="message.fill" title="SMS Reminders to Clients" value={s.smsEnabled} onChange={(v) => s.set('smsEnabled', v)} />
+                <Divider />
+              </>
+            ) : null}
             <Row icon="clock.badge" title="Reminder Timing" subtitle={reminderTimingLabel(s.reminderHours)} onPress={() => router.push('/settings/reminder-timing')} />
           </Section>
 
           {/* AI SMS */}
-          <Section title="AI SMS Assistant">
-            <Row icon="bubble.left.and.text.bubble.right.fill" title="SMS Setup" onPress={() => router.push('/sms-setup')} />
-            <Divider />
-            <Row icon="text.bubble.fill" title="View Conversations" onPress={() => router.push('/sms-conversations')} />
-            <Divider />
-            <ToggleRow icon="brain.head.profile.fill" title="AI Auto-Reply" value={s.aiAutoReply} onChange={(v) => s.set('aiAutoReply', v)} />
-            <Divider />
-            <Row icon="person.crop.circle.badge.exclamationmark.fill" title="Escalation Rules" subtitle="Auto-escalate after 3 failed intents" onPress={() => router.push('/settings/escalation-rules')} />
-          </Section>
+          {has('aiSms') ? (
+            <Section title="AI SMS Assistant">
+              <Row icon="bubble.left.and.text.bubble.right.fill" title="SMS Setup" onPress={() => router.push('/sms-setup')} />
+              <Divider />
+              <Row icon="text.bubble.fill" title="View Conversations" onPress={() => router.push('/sms-conversations')} />
+              <Divider />
+              <ToggleRow icon="brain.head.profile.fill" title="AI Auto-Reply" value={s.aiAutoReply} onChange={(v) => s.set('aiAutoReply', v)} />
+              <Divider />
+              <Row icon="person.crop.circle.badge.exclamationmark.fill" title="Escalation Rules" subtitle="Auto-escalate after 3 failed intents" onPress={() => router.push('/settings/escalation-rules')} />
+            </Section>
+          ) : null}
 
           {/* Payments & Billing */}
-          <Section title="Payments & Billing">
-            {/* Payment Methods belongs to the Payments module. Payout Settings stays:
-                invoice Pay Now links and deposits need Stripe Connect. */}
-            {can('viewPayments') ? (
-              <>
-                <Row icon="creditcard.fill" title="Payment Methods" onPress={() => router.push('/payout')} />
-                <Divider />
-              </>
-            ) : null}
-            {can('manageSettings') ? (
-              <>
-                <Row icon="banknote.fill" title="Payout Settings" onPress={() => router.push('/payout')} />
-                <Divider />
-              </>
-            ) : null}
-            <Row icon="doc.text.fill" title="Invoice Settings" subtitle="Default tax rate, terms, notes" onPress={() => router.push('/settings/invoice-settings')} />
-            <Divider />
-            <Row icon="star.circle.fill" title="Plan & Features" subtitle="What's included" onPress={() => router.push('/settings/subscription')} />
-          </Section>
+          {showBilling ? (
+            <Section title="Payments & Billing">
+              {/* Payment Methods belongs to the Payments module. Payout Settings stays:
+                  invoice Pay Now links and deposits need Stripe Connect. */}
+              {can('viewPayments') ? (
+                <>
+                  <Row icon="creditcard.fill" title="Payment Methods" onPress={() => router.push('/payout')} />
+                  <Divider />
+                </>
+              ) : null}
+              {showPayoutSettings ? (
+                <>
+                  <Row icon="banknote.fill" title="Payout Settings" onPress={() => router.push('/payout')} />
+                  <Divider />
+                </>
+              ) : null}
+              {has('payments') ? (
+                <Row icon="doc.text.fill" title="Invoice Settings" subtitle="Default tax rate, terms, notes" onPress={() => router.push('/settings/invoice-settings')} />
+              ) : null}
+              {has('payments') && has('appStoreBilling') ? <Divider /> : null}
+              {has('appStoreBilling') ? (
+                <Row icon="star.circle.fill" title="Plan & Features" subtitle="What's included" onPress={() => router.push('/settings/subscription')} />
+              ) : null}
+            </Section>
+          ) : null}
 
           {/* Staff */}
           <Section title="Staff & Permissions">

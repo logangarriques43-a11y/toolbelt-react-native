@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { ThemedIconTile } from '@/components/themed';
 import { useSession } from '@/context/session';
+import { useCellFeatures, useResearchAccess } from '@/hooks/use-cell';
 import { useTattooEntry } from '@/hooks/use-tattoo';
 import { FeatureFlags } from '@/lib/feature-flags';
 import { displayNameFromEmail } from '@/lib/name';
@@ -25,8 +26,11 @@ export function HamburgerMenu({ visible, onClose }: { visible: boolean; onClose:
   const router = useRouter();
   const { account, signOut } = useSession();
   const tattoo = useTattooEntry();
+  // Tools the account's cell doesn't run are left out, as tattoo is when off.
+  const { has } = useCellFeatures();
+  const research = useResearchAccess();
 
-  const go = (path: '/appointments/search' | '/clients' | '/services' | '/staff' | '/import-data' | '/messages' | '/sms-conversations' | '/settings' | '/online-booking' | '/tattoo') => {
+  const go = (path: '/appointments/search' | '/clients' | '/services' | '/staff' | '/import-data' | '/messages' | '/sms-conversations' | '/settings' | '/online-booking' | '/tattoo' | '/research') => {
     onClose();
     router.push(path);
   };
@@ -58,11 +62,12 @@ export function HamburgerMenu({ visible, onClose }: { visible: boolean; onClose:
               <Item icon="magnifyingglass" title="Search" filled onPress={() => go('/appointments/search')} />
               <Item icon="house.fill" title="Dashboard" onPress={dashboard} />
               <Item icon="person.3.fill" title="Clients" onPress={() => go('/clients')} />
+              {research.available ? <Item icon="cross.case.fill" title="Research" onPress={() => go('/research')} /> : null}
               <Item icon="list.clipboard.fill" title="Services" onPress={() => go('/services')} />
-              <Item icon="message.fill" title="Messages" onPress={() => go('/messages')} />
-              <Item icon="bubble.left.and.text.bubble.right.fill" title="AI Texting" onPress={() => go('/sms-conversations')} />
+              {has('aiSms') ? <Item icon="message.fill" title="Messages" onPress={() => go('/messages')} /> : null}
+              {has('aiSms') ? <Item icon="bubble.left.and.text.bubble.right.fill" title="AI Texting" onPress={() => go('/sms-conversations')} /> : null}
               <Item icon="person.badge.key.fill" title="Staff" onPress={() => go('/staff')} />
-              <Item icon="globe" title="Online Booking" onPress={() => go('/online-booking')} />
+              {has('publicBooking') ? <Item icon="globe" title="Online Booking" onPress={() => go('/online-booking')} /> : null}
               {tattoo.visible ? <Item icon="paintbrush.fill" title="Tattoo Studio" onPress={() => go('/tattoo')} /> : null}
               {/* Waitlist — hidden for v1.0 (see FeatureFlags). */}
               {FeatureFlags.waitlist ? <Item icon="list.number" title="Waitlist" onPress={() => stub('Waitlist')} /> : null}
