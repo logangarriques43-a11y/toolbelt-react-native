@@ -25,6 +25,7 @@ import { useResearchAccess } from '@/hooks/use-cell';
 import { researchDataKeys, useCallQueue, useStudies } from '@/hooks/use-research';
 import { errorMessage } from '@/lib/api-client';
 import { matchIdFor } from '@/lib/research-outreach';
+import { followUpReasonLabel } from '@/lib/research-safety';
 import { formatE164 } from '@/lib/phone';
 import {
   CALL_OUTCOMES,
@@ -191,7 +192,7 @@ function QueueRow({
       {item.status === 'callback' && item.callbackAt ? (
         <Chip text={`Callback due: ${formatCallback(item.callbackAt)}`} />
       ) : null}
-      {item.needsFollowUp ? <Chip text={`Follow up${item.followUpReason ? `: ${item.followUpReason}` : ''}`} /> : null}
+      {item.needsFollowUp ? <Chip text={`Follow up: ${followUpReasonLabel(item.followUpReason)}`} /> : null}
 
       <View style={styles.studies}>
         {item.studies.map((s) => (

@@ -10,6 +10,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { SignOutNoticeBanner } from '@/components/sign-out-notice-banner';
 import { ThemedButton, ThemedIconTile } from '@/components/themed';
 import { DISPLAY_FONT } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/theme-context';
@@ -22,6 +23,9 @@ export default function Landing() {
     <View style={[styles.fill, { backgroundColor: theme.background }]}>
       <SafeAreaView style={styles.fill}>
         <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.notice}>
+            <SignOutNoticeBanner />
+          </View>
           <View style={styles.titleBlock}>
             <ThemedIconTile name="wrench.and.screwdriver.fill" size={52} filled />
             <Text
@@ -92,7 +96,8 @@ function HomeRow({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { gap: 32, paddingHorizontal: 24, paddingBottom: 40 },
-  titleBlock: { gap: 14, paddingTop: 48 },
+  notice: { paddingTop: 16 },
+  titleBlock: { gap: 14, paddingTop: 32 },
   eyebrow: { fontSize: 13, fontWeight: '600', marginTop: 8 },
   h1: { fontFamily: DISPLAY_FONT, fontSize: 38, lineHeight: 44 },
   subtitle: { fontSize: 17 },

@@ -574,7 +574,8 @@ export function templateStatusText(g: TemplateGroup): string {
 // MARK: - Outreach planning
 
 export interface OutreachPlan {
-  ready: { matchId: string; patientId: string }[];
+  /** SMS entries carry the number the text must go to (the confirmed one). */
+  ready: { matchId: string; patientId: string; phone?: string | null }[];
   blocked: { matchId: string; reason: string; nextAllowedAt?: string }[];
   nextWindowStart: string | null;
   template: { id: string; version: number };

@@ -23,6 +23,7 @@ import { ThemedButton } from '@/components/themed';
 import { useSession } from '@/context/session';
 import { useApprovedMatches, useTemplates } from '@/hooks/use-research';
 import { errorMessage } from '@/lib/api-client';
+import { formatE164 } from '@/lib/phone';
 import {
   TEMPLATE_CHANNELS,
   blockedSummary,
@@ -177,7 +178,10 @@ export function OutreachPlanner({ studyId, onClose }: { studyId: string; onClose
           {plan.ready.length === 0 ? <Text style={{ color: theme.secondaryText }}>Nobody can be contacted on this channel right now.</Text> : null}
           {plan.ready.map((r) => (
             <View key={r.matchId} style={styles.readyRow}>
-              <Text style={[styles.flex, { color: theme.primaryText }]}>{name(r.matchId)}</Text>
+              <Text style={[styles.flex, { color: theme.primaryText }]}>
+                {name(r.matchId)}
+                {r.phone ? <Text style={{ color: theme.secondaryText }}> · text {formatE164(r.phone)}</Text> : null}
+              </Text>
               {recorded[r.matchId] ? (
                 <Chip text={`Recorded: ${manualStatuses(channel).find((s) => s.status === recorded[r.matchId])?.label ?? recorded[r.matchId]}`} />
               ) : (

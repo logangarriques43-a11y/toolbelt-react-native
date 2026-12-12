@@ -1,8 +1,9 @@
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 
 import { DesktopShell } from '@/components/desktop-shell';
+import { InactivityLock } from '@/components/inactivity-lock';
 import { AccountingProvider } from '@/context/accounting-store';
 import { AppointmentFormProvider } from '@/context/appointment-form';
 import { AppointmentsProvider } from '@/context/appointments-store';
@@ -22,7 +23,9 @@ import { TimeOffProvider } from '@/context/time-off-store';
 import { VendorProvider } from '@/context/vendor-store';
 import { WorkingHoursProvider } from '@/context/working-hours-store';
 import { useSession } from '@/context/session';
-import { onTwoFactorRequired } from '@/lib/api-client';
+import { useCellFeatures } from '@/hooks/use-cell';
+import { onReauthRequired, onTwoFactorRequired } from '@/lib/api-client';
+import { clearSignOutNotice, INACTIVITY_SIGN_OUT_MESSAGE, REAUTH_SIGN_OUT_MESSAGE, setSignOutNotice } from '@/lib/sign-out-notice';
 
 /**
  * Authenticated stack (owner or staff). Dashboard hub + feature screens.
@@ -83,7 +86,45 @@ function TwoFactorRequiredAlert() {
   return null;
 }
 
+/**
+ * The health cell refuses a sign-in older than 12 hours (401
+ * `reauth_required`): sign out at once and say why on the sign-in screen.
+ */
+function ReauthRequiredSignOut() {
+  const { signOut } = useSession();
+  useEffect(
+    () =>
+      onReauthRequired(() => {
+        setSignOutNotice(REAUTH_SIGN_OUT_MESSAGE);
+        signOut();
+      }),
+    [signOut],
+  );
+  return null;
+}
+
+/**
+ * Health cell only (the cell's features include research): sign out after
+ * 15 minutes without input (lib/inactivity.ts). Patient charts must not stay
+ * open on a shared computer.
+ */
+function HealthInactivityLock({ children }: { children: ReactNode }) {
+  const { signOut } = useSession();
+  const { cell, has } = useCellFeatures();
+  const onExpire = useCallback(() => {
+    setSignOutNotice(INACTIVITY_SIGN_OUT_MESSAGE);
+    signOut();
+  }, [signOut]);
+  return (
+    <InactivityLock enabled={cell === 'health' && has('research')} onExpire={onExpire}>
+      {children}
+    </InactivityLock>
+  );
+}
+
 export default function AppLayout() {
+  // Signed back in: the "why you were signed out" notice has done its job.
+  useEffect(() => clearSignOutNotice(), []);
   return (
     <PermissionsProvider>
     <BusinessSettingsProvider>
@@ -105,9 +146,12 @@ export default function AppLayout() {
                                   <AppointmentFormProvider>
                                     <SessionPermissionsConfig />
                                     <TwoFactorRequiredAlert />
-                                    <DesktopShell>
-                                      <Stack screenOptions={{ headerShown: false }} />
-                                    </DesktopShell>
+                                    <ReauthRequiredSignOut />
+                                    <HealthInactivityLock>
+                                      <DesktopShell>
+                                        <Stack screenOptions={{ headerShown: false }} />
+                                      </DesktopShell>
+                                    </HealthInactivityLock>
                                   </AppointmentFormProvider>
                                 </AppointmentsProvider>
                               </VendorProvider>

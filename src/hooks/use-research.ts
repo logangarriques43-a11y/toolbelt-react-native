@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   getForm,
   getFunnel,
+  getResearchSettings,
   getMatchCounts,
   getPatientProfile,
   getResearchJob,
@@ -17,6 +18,7 @@ import {
   getStudy,
   listCallQueue,
   listConsentTexts,
+  listFollowUps,
   listForms,
   listTemplates,
   listMatches,
@@ -52,6 +54,8 @@ export const researchDataKeys = {
   consentTexts: (uid: string | null) => ['research', uid, 'consent-texts'] as const,
   templates: (uid: string | null) => ['research', uid, 'templates'] as const,
   approvedMatches: (uid: string | null, studyId: string) => ['research', uid, 'matches', studyId, 'approved'] as const,
+  settings: (uid: string | null) => ['research', uid, 'settings'] as const,
+  followUps: (uid: string | null) => ['research', uid, 'follow-ups'] as const,
 };
 
 /** Open merge reviews (possible duplicates). `enabled` = the user has research access. */
@@ -191,4 +195,16 @@ export function useApprovedMatches(studyId: string, enabled: boolean) {
     enabled: enabled && !!uid && !!studyId,
     ...PATIENT_DATA_QUERY,
   });
+}
+
+/** The site's research settings (who may change them is the server's call). */
+export function useResearchSettings(enabled: boolean) {
+  const { uid } = useSession();
+  return useQuery({ queryKey: researchDataKeys.settings(uid), queryFn: getResearchSettings, enabled: enabled && !!uid, ...PATIENT_DATA_QUERY });
+}
+
+/** Replies waiting for a person, soonest due first (patient data). */
+export function useFollowUps(enabled: boolean) {
+  const { uid } = useSession();
+  return useQuery({ queryKey: researchDataKeys.followUps(uid), queryFn: () => listFollowUps(500), enabled: enabled && !!uid, ...PATIENT_DATA_QUERY });
 }

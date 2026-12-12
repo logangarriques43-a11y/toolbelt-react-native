@@ -38,6 +38,16 @@ import type {
   ResearchForm,
   TemplateChannel,
 } from '@/lib/research-outreach';
+import type {
+  ConfirmationBody,
+  DeleteReason,
+  FollowUp,
+  FollowUpOutcome,
+  PatientDeleteResult,
+  ResearchSettings,
+  SensitiveHold,
+  SmsConfirmation,
+} from '@/lib/research-safety';
 
 export function createImport(sourceKind: SourceKind, fileName: string): Promise<ImportJob> {
   return api.post<ImportJob>('/research/imports', { sourceKind, fileName });
@@ -296,4 +306,67 @@ export function recordOutreach(body: {
   status: string;
 }): Promise<{ id: string; status: string }> {
   return api.post('/research/outreach/record', body);
+}
+
+// MARK: - Site settings (routes/researchSettingsRoutes.js)
+
+export function getResearchSettings(): Promise<ResearchSettings> {
+  return api.get<ResearchSettings>('/research/settings');
+}
+
+/** Owner only: staff get a 403. */
+export function updateResearchSettings(body: { callsWhenConsentUnknown: boolean }): Promise<ResearchSettings> {
+  return api.put<ResearchSettings>('/research/settings', body);
+}
+
+// MARK: - Follow-ups (replies a person must handle within 2 business days)
+
+export async function listFollowUps(limit?: number): Promise<FollowUp[]> {
+  const d = await api.get<{ followUps?: FollowUp[] }>('/research/follow-ups', { limit });
+  return d.followUps ?? [];
+}
+
+/** 409 when the patient no longer has an open follow-up. */
+export function resolveFollowUp(
+  patientId: string,
+  outcome: FollowUpOutcome,
+): Promise<{ patientId: string; outcome: FollowUpOutcome; resolvedAt: unknown; overdue: boolean }> {
+  return api.post(`/research/follow-ups/${encodeURIComponent(patientId)}/resolve`, { outcome });
+}
+
+// MARK: - SMS confirmation and patient flags
+
+/**
+ * Record that the reply-YES confirmation text was sent. 409 `{ error,
+ * nextAllowedAt? }` when the plan check refuses it (the message is shown as-is).
+ */
+export function recordSmsConfirmation(
+  patientId: string,
+  body: ConfirmationBody,
+): Promise<{ id: string; smsConfirmation: SmsConfirmation }> {
+  return api.post(`/research/patients/${encodeURIComponent(patientId)}/sms-confirmation`, body);
+}
+
+/** 409 when there is no hold or it is already cleared. */
+export function clearSensitiveHold(patientId: string, note?: string): Promise<{ id: string; sensitiveHold: SensitiveHold }> {
+  return api.post(`/research/patients/${encodeURIComponent(patientId)}/sensitive-hold/clear`, note ? { note } : {});
+}
+
+export function setPatientFlags(patientId: string, body: { cannotConsent: boolean }): Promise<{ id: string; cannotConsent: boolean }> {
+  return api.post(`/research/patients/${encodeURIComponent(patientId)}/flags`, body);
+}
+
+// MARK: - Single-patient export and delete (routes/researchPatientRecordsRoutes.js)
+
+/** Everything held about the patient (HIPAA access request). Hand it to the user; never keep it. */
+export function exportPatient(patientId: string): Promise<unknown> {
+  return api.get<unknown>(`/research/patients/${encodeURIComponent(patientId)}/export`);
+}
+
+/**
+ * Owner only, irreversible. Refusals carry a code: confirm_name_mismatch,
+ * invalid_reason, patient_merged (+ mergedInto), research_job_running.
+ */
+export function deletePatient(patientId: string, body: { reason: DeleteReason; confirmName: string }): Promise<PatientDeleteResult> {
+  return api.del<PatientDeleteResult>(`/research/patients/${encodeURIComponent(patientId)}`, body);
 }

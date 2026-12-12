@@ -11,6 +11,8 @@
  *   keeping the server's machine-readable `code` (e.g. BUSINESS_NAME_MISSING).
  * - `onTwoFactorRequired(listener)` lets the app react once, globally, when any
  *   request is refused with `2fa_required` (the error is still thrown as usual).
+ * - `onReauthRequired(listener)`: the health cell refuses a sign-in older than
+ *   12 hours with 401 `reauth_required`; the app signs out with a message.
  */
 
 import { API_BASE_URL } from '@/config/api';
@@ -47,6 +49,31 @@ export function onTwoFactorRequired(listener: TwoFactorListener): () => void {
   return () => {
     twoFactorListeners.delete(listener);
   };
+}
+
+type ReauthListener = (error: ApiError) => void;
+const reauthListeners = new Set<ReauthListener>();
+
+/**
+ * Subscribe to 401 `reauth_required` refusals (sign-in too old for the health
+ * cell). Returns an unsubscribe function. Listeners run before the throw.
+ */
+export function onReauthRequired(listener: ReauthListener): () => void {
+  reauthListeners.add(listener);
+  return () => {
+    reauthListeners.delete(listener);
+  };
+}
+
+function notifyAll<L extends (error: ApiError) => void>(listeners: Set<L>, err: ApiError): void {
+  listeners.forEach((l) => {
+    try {
+      l(err);
+    } catch (e) {
+      // A listener must never break the request path.
+      console.warn('[api] listener failed', e);
+    }
+  });
 }
 
 type Query = Record<string, string | number | boolean | undefined | null>;
@@ -142,16 +169,15 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
   const { status, body: json } = raw;
 
   if (!raw.ok) {
+    if (status === 401 && (json as { code?: string })?.code === 'reauth_required') {
+      const err = new ApiError(401, 'Your sign-in has expired. Please sign in again.', 'reauth_required', json);
+      notifyAll(reauthListeners, err);
+      throw err;
+    }
     if (status === 401) throw new ApiError(401, 'Unauthorized — please sign in again.', 'unauthorized', json);
     if (status === 403 && (json as { code?: string })?.code === '2fa_required') {
       const err = new ApiError(403, 'Two-factor authentication required.', '2fa_required', json);
-      twoFactorListeners.forEach((l) => {
-        try {
-          l(err);
-        } catch {
-          // A listener must never break the request path.
-        }
-      });
+      notifyAll(twoFactorListeners, err);
       throw err;
     }
     const msg =
@@ -186,5 +212,6 @@ export const api = {
   putText: <T>(path: string, content: string, contentType: string) =>
     request<T>('PUT', path, { text: { content, contentType } }),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),
-  del: <T = void>(path: string) => request<T>('DELETE', path),
+  /** DELETE, optionally with a JSON body (e.g. a confirmation). */
+  del: <T = void>(path: string, body?: unknown) => request<T>('DELETE', path, { body }),
 };

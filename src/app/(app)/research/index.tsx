@@ -21,13 +21,15 @@ import type { ResearchLevel } from '@/api/cell';
 import { startExtraction } from '@/api/research';
 import { ErrorBanner } from '@/components/error-banner';
 import { JobProgress } from '@/components/research/job-progress';
+import { ResearchSettingsCard } from '@/components/research/research-settings-card';
 import { DashboardGradient } from '@/components/dashboard-gradient';
 import { Icon } from '@/components/icon';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedButton, ThemedIconTile } from '@/components/themed';
 import { useResearchAccessQuery } from '@/hooks/use-cell';
-import { useOpenMergeReviews, useStudies } from '@/hooks/use-research';
+import { useFollowUps, useOpenMergeReviews, useStudies } from '@/hooks/use-research';
 import { errorMessage } from '@/lib/api-client';
+import { followUpCounts, followUpsSubtitle } from '@/lib/research-safety';
 import { criteriaStatus } from '@/lib/research-studies';
 import { useAppTheme } from '@/theme/theme-context';
 
@@ -44,6 +46,7 @@ export default function Research() {
   const reviews = useOpenMergeReviews(available);
   const coordinate = access?.level === 'coordinate';
   const studies = useStudies(available);
+  const followUps = useFollowUps(available);
   const [extractionJob, setExtractionJob] = useState<string | null>(null);
   const [extractionError, setExtractionError] = useState<string | null>(null);
 
@@ -66,6 +69,16 @@ export default function Research() {
           ? 'Decide whether each pair is the same person'
           : 'Pairs a coordinator needs to check'
         : 'Nothing to review';
+
+  const followUpTally = followUps.data ? followUpCounts(followUps.data) : null;
+  const followUpsTitle = followUpTally
+    ? `Follow-ups (${followUpTally.total}${followUpTally.overdue ? `, ${followUpTally.overdue} overdue` : ''})`
+    : 'Follow-ups';
+  const followUpsSub = followUps.isLoading
+    ? 'Checking…'
+    : followUps.error
+      ? errorMessage(followUps.error, "Couldn't load follow-ups.")
+      : followUpsSubtitle(followUpTally ?? { total: 0, overdue: 0 });
 
   return (
     <DashboardGradient>
@@ -108,6 +121,13 @@ export default function Research() {
                     : 'Criteria, matches and funnel for each study'
                 }
                 onPress={() => router.push('/research/studies')}
+              />
+              <View style={[styles.rule, { backgroundColor: theme.divider }]} />
+              <EntryRow
+                icon="bell.fill"
+                title={followUpsTitle}
+                subtitle={followUpsSub}
+                onPress={() => router.push('/research/follow-ups')}
               />
               <View style={[styles.rule, { backgroundColor: theme.divider }]} />
               <EntryRow
@@ -165,6 +185,8 @@ export default function Research() {
                 )}
               </View>
             ) : null}
+
+            <ResearchSettingsCard coordinate={coordinate} />
 
             {studies.data?.length ? (
               <View style={theme.card}>

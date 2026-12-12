@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthField } from '@/components/auth-field';
 import { BackHeader } from '@/components/back-header';
 import { ErrorBanner } from '@/components/error-banner';
+import { SignOutNoticeBanner } from '@/components/sign-out-notice-banner';
 import { KeyboardAwareForm } from '@/components/keyboard-aware-form';
 import { ThemedButton, ThemedIconTile } from '@/components/themed';
 import { useSession } from '@/context/session';
@@ -64,6 +65,8 @@ export default function StaffLogin() {
               password the first time.
             </Text>
           </View>
+
+          <SignOutNoticeBanner />
 
           <View style={[theme.card, styles.form]}>
             <AuthField

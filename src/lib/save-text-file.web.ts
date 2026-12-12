@@ -1,6 +1,7 @@
 /**
  * Browser version of `save-text-file.ts`: download the text as a file.
- * Never use this for patient data.
+ * Never use this for patient data, except through save-patient-export.web.ts
+ * (an explicit single-patient export the user asked for).
  */
 
 export async function saveTextFile(fileName: string, content: string, mimeType = 'text/csv'): Promise<void> {

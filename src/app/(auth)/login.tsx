@@ -32,6 +32,7 @@ import { AuthField } from '@/components/auth-field';
 import { BackHeader } from '@/components/back-header';
 import { DashboardGradient } from '@/components/dashboard-gradient';
 import { ErrorBanner } from '@/components/error-banner';
+import { SignOutNoticeBanner } from '@/components/sign-out-notice-banner';
 import { GradientButton } from '@/components/gradient-button';
 import { Icon } from '@/components/icon';
 import { TitleBadge } from '@/components/title-badge';
@@ -153,6 +154,8 @@ export default function Login() {
               Sign in to continue managing your business
             </Text>
           </View>
+
+          <SignOutNoticeBanner />
 
           <View style={[styles.formCard, theme.card]}>
             <AuthField

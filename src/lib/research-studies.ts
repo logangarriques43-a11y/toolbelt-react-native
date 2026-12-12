@@ -14,6 +14,8 @@
 
 import type { SFSymbol } from 'expo-symbols';
 
+import type { ConsentSources, SensitiveHold, SmsConfirmation } from '@/lib/research-safety';
+
 // MARK: - Criteria
 
 export const LAB_NAMES = [
@@ -370,6 +372,8 @@ export interface Fact {
   field: string | null;
   confidence: number | null;
   flags: string[];
+  /** HIV/STI, mental health, substance use, genetic or reproductive health. */
+  sensitive?: boolean;
   source: 'ai' | 'staff';
   verifiedBy: string | null;
 }
@@ -388,6 +392,14 @@ export interface PatientProfile {
   } | null;
   status: string;
   consentSummary: Record<string, unknown> | null;
+  /** Where each consent choice came from (import file/column, or a signed form). */
+  consentSources?: ConsentSources | null;
+  smsConfirmation?: SmsConfirmation | null;
+  ageAtImport?: number | null;
+  /** Outreach is blocked while a hold has no clearedAt. */
+  sensitiveHold?: SensitiveHold | null;
+  /** May need a legally authorized representative. */
+  cannotConsent?: boolean;
   extraction: {
     status: string;
     promptVersion?: string;
