@@ -13,3 +13,12 @@ export function formatPhoneNumber(input: string): string {
   }
   return result;
 }
+
+/**
+ * A stored E.164 number for display: US numbers as (XXX) XXX-XXXX, anything
+ * else as stored.
+ */
+export function formatE164(e164: string): string {
+  const m = /^\+1(\d{10})$/.exec(e164.trim());
+  return m ? formatPhoneNumber(m[1]) : e164;
+}

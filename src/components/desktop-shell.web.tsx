@@ -32,8 +32,8 @@ import { useAppTheme } from '@/theme/theme-context';
 const SIDEBAR_WIDTH = 252;
 /** Phone-designed screens are centered at this width on a computer. */
 const COLUMN_MAX_WIDTH = 880;
-/** Screens built to use the whole width (home, calendar). */
-const FULL_WIDTH_ROUTES = new Set(['/', '/appointments']);
+/** Screens built to use the whole width (home, calendar, research tables). */
+const FULL_WIDTH_ROUTES = new Set(['/', '/appointments', '/research/import', '/research/duplicates']);
 
 /** Measures the screen area and provides it to useContentWidth. */
 function MeasuredArea({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

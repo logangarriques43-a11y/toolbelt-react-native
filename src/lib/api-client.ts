@@ -54,6 +54,8 @@ type Query = Record<string, string | number | boolean | undefined | null>;
 interface RequestOptions {
   body?: unknown;
   query?: Query;
+  /** A non-JSON body sent as-is (e.g. a CSV upload). Wins over `body`. */
+  text?: { content: string; contentType: string };
 }
 
 function buildUrl(base: string, path: string, query?: Query): string {
@@ -95,7 +97,14 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
   const token = await user?.getIdToken();
 
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  let body: string | undefined;
+  if (opts.text) {
+    headers['Content-Type'] = opts.text.contentType;
+    body = opts.text.content;
+  } else if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(opts.body);
+  }
   if (token) headers.Authorization = `Bearer ${token}`;
 
   // Read the base URL per attempt: after a wrong_cell move the retry goes to the new cell.
@@ -103,11 +112,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     const url = buildUrl(baseUrl(uid), path, opts.query);
     let res: Response;
     try {
-      res = await fetch(url, {
-        method,
-        headers,
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      });
+      res = await fetch(url, { method, headers, body });
     } catch (e) {
       throw new ApiError(0, e instanceof Error ? e.message : 'Network request failed', 'network');
     }
@@ -170,6 +175,9 @@ export const api = {
   get: <T>(path: string, query?: Query) => request<T>('GET', path, { query }),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),
+  /** PUT a text body (not JSON) with its own content type, e.g. `text/csv`. */
+  putText: <T>(path: string, content: string, contentType: string) =>
+    request<T>('PUT', path, { text: { content, contentType } }),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),
   del: <T = void>(path: string) => request<T>('DELETE', path),
 };
