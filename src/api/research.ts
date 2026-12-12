@@ -28,6 +28,16 @@ import type {
   Study,
   Tier,
 } from '@/lib/research-studies';
+import type {
+  ConsentBody,
+  ConsentText,
+  FormKind,
+  FormSchema,
+  MessageTemplate,
+  OutreachPlan,
+  ResearchForm,
+  TemplateChannel,
+} from '@/lib/research-outreach';
 
 export function createImport(sourceKind: SourceKind, fileName: string): Promise<ImportJob> {
   return api.post<ImportJob>('/research/imports', { sourceKind, fileName });
@@ -184,4 +194,106 @@ export function getFunnel(studyId: string): Promise<Funnel> {
 /** Counts-only CSV for sponsors (no patient data). */
 export function getFunnelCsv(studyId: string): Promise<string> {
   return api.getText(`/research/studies/${encodeURIComponent(studyId)}/funnel`, { format: 'csv' });
+}
+
+// MARK: - Forms, consent texts, links
+
+export async function listForms(): Promise<ResearchForm[]> {
+  const d = await api.get<{ forms?: ResearchForm[] }>('/research/forms');
+  return d.forms ?? [];
+}
+
+export function createForm(body: { template: FormKind; title?: string }): Promise<ResearchForm> {
+  return api.post<ResearchForm>('/research/forms', body);
+}
+
+export function getForm(formId: string): Promise<ResearchForm> {
+  return api.get<ResearchForm>(`/research/forms/${encodeURIComponent(formId)}`);
+}
+
+/** Saves the draft schema; 400 "Form is not valid: …" lists what to fix. */
+export function saveFormDraft(formId: string, schema: FormSchema): Promise<ResearchForm> {
+  return api.put<ResearchForm>(`/research/forms/${encodeURIComponent(formId)}`, { schema });
+}
+
+/** 409 when another site has that address. */
+export function claimFormSlug(formId: string, slug: string): Promise<{ id: string; slug: string }> {
+  return api.post(`/research/forms/${encodeURIComponent(formId)}/slug`, { slug });
+}
+
+export function publishForm(formId: string): Promise<{ id: string; version: number; slug: string }> {
+  return api.post(`/research/forms/${encodeURIComponent(formId)}/publish`);
+}
+
+export function unpublishForm(formId: string): Promise<{ id: string; status: string }> {
+  return api.post(`/research/forms/${encodeURIComponent(formId)}/unpublish`);
+}
+
+/** A one-time personal link token: returned once, never stored anywhere. */
+export function createFormLink(
+  formId: string,
+  body: { matchId?: string; patientId?: string; firstName?: string },
+): Promise<{ token: string; slug: string | null; expiresInMs: number }> {
+  return api.post(`/research/forms/${encodeURIComponent(formId)}/links`, body);
+}
+
+export async function listConsentTexts(): Promise<ConsentText[]> {
+  const d = await api.get<{ consentTexts?: ConsentText[] }>('/research/consent-texts');
+  return d.consentTexts ?? [];
+}
+
+export function createConsentText(body: { title: string; body: ConsentBody; previousId?: string }): Promise<ConsentText> {
+  return api.post<ConsentText>('/research/consent-texts', body);
+}
+
+/** Drafts only: 409 once approved (create a new version with previousId instead). */
+export function updateConsentText(id: string, body: { title?: string; body: ConsentBody }): Promise<ConsentText> {
+  return api.put<ConsentText>(`/research/consent-texts/${encodeURIComponent(id)}`, body);
+}
+
+export function approveConsentText(id: string, approvedBy: string): Promise<ConsentText> {
+  return api.post<ConsentText>(`/research/consent-texts/${encodeURIComponent(id)}/approve`, { approvedBy });
+}
+
+// MARK: - Message templates and outreach
+
+export async function listTemplates(filter: { channel?: TemplateChannel; studyId?: string } = {}): Promise<MessageTemplate[]> {
+  const d = await api.get<{ templates?: MessageTemplate[] }>('/research/templates', filter);
+  return d.templates ?? [];
+}
+
+export function createTemplate(body: {
+  name: string;
+  channel: TemplateChannel;
+  subject?: string;
+  body: string;
+  studyId?: string;
+}): Promise<MessageTemplate> {
+  return api.post<MessageTemplate>('/research/templates', body);
+}
+
+/** A draft is edited in place; an active version gets a new draft version. */
+export function reviseTemplate(templateId: string, body: { name?: string; subject?: string; body?: string }): Promise<MessageTemplate> {
+  return api.put<MessageTemplate>(`/research/templates/${encodeURIComponent(templateId)}`, body);
+}
+
+export function activateTemplate(templateId: string, irbApprovalRef: string): Promise<MessageTemplate> {
+  return api.post<MessageTemplate>(`/research/templates/${encodeURIComponent(templateId)}/activate`, { irbApprovalRef });
+}
+
+export function planOutreach(body: { studyId: string; channel: TemplateChannel; templateId: string; matchIds: string[] }): Promise<OutreachPlan> {
+  return api.post<OutreachPlan>('/research/outreach/plan', body);
+}
+
+/** Log a send made by hand ("sent" moves the match to contacted). Stores ids and status only. */
+export function recordOutreach(body: {
+  matchId: string;
+  patientId: string;
+  studyId: string;
+  channel: TemplateChannel;
+  templateId: string;
+  templateVersion: number;
+  status: string;
+}): Promise<{ id: string; status: string }> {
+  return api.post('/research/outreach/record', body);
 }

@@ -8,6 +8,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import {
+  getForm,
   getFunnel,
   getMatchCounts,
   getPatientProfile,
@@ -15,6 +16,9 @@ import {
   getSourceRecord,
   getStudy,
   listCallQueue,
+  listConsentTexts,
+  listForms,
+  listTemplates,
   listMatches,
   listMergeReviews,
   listPatientMatches,
@@ -43,6 +47,11 @@ export const researchDataKeys = {
   job: (uid: string | null, id: string) => ['research', uid, 'job', id] as const,
   callQueue: (uid: string | null) => ['research', uid, 'call-queue'] as const,
   funnel: (uid: string | null, studyId: string) => ['research', uid, 'funnel', studyId] as const,
+  forms: (uid: string | null) => ['research', uid, 'forms'] as const,
+  form: (uid: string | null, id: string) => ['research', uid, 'form', id] as const,
+  consentTexts: (uid: string | null) => ['research', uid, 'consent-texts'] as const,
+  templates: (uid: string | null) => ['research', uid, 'templates'] as const,
+  approvedMatches: (uid: string | null, studyId: string) => ['research', uid, 'matches', studyId, 'approved'] as const,
 };
 
 /** Open merge reviews (possible duplicates). `enabled` = the user has research access. */
@@ -144,6 +153,42 @@ export function useFunnel(studyId: string) {
     queryKey: researchDataKeys.funnel(uid, studyId),
     queryFn: () => getFunnel(studyId),
     enabled: !!uid && !!studyId,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+export function useForms(enabled = true) {
+  const { uid } = useSession();
+  return useQuery({ queryKey: researchDataKeys.forms(uid), queryFn: listForms, enabled: enabled && !!uid, ...PATIENT_DATA_QUERY });
+}
+
+export function useForm(formId: string) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.form(uid, formId),
+    queryFn: () => getForm(formId),
+    enabled: !!uid && !!formId,
+    ...PATIENT_DATA_QUERY,
+  });
+}
+
+export function useConsentTexts(enabled = true) {
+  const { uid } = useSession();
+  return useQuery({ queryKey: researchDataKeys.consentTexts(uid), queryFn: listConsentTexts, enabled: enabled && !!uid, ...PATIENT_DATA_QUERY });
+}
+
+export function useTemplates(enabled = true) {
+  const { uid } = useSession();
+  return useQuery({ queryKey: researchDataKeys.templates(uid), queryFn: () => listTemplates(), enabled: enabled && !!uid, ...PATIENT_DATA_QUERY });
+}
+
+/** Approved matches of a study (who outreach can be planned for). */
+export function useApprovedMatches(studyId: string, enabled: boolean) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: researchDataKeys.approvedMatches(uid, studyId),
+    queryFn: () => listMatches(studyId, { reviewStatus: 'approved', limit: 500 }),
+    enabled: enabled && !!uid && !!studyId,
     ...PATIENT_DATA_QUERY,
   });
 }

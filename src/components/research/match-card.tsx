@@ -12,6 +12,7 @@ import { reviewMatch } from '@/api/research';
 import { ErrorBanner } from '@/components/error-banner';
 import { Icon } from '@/components/icon';
 import { Chip } from '@/components/research/research-screen';
+import { PrescreenLinkButton } from '@/components/research/prescreen-link-button';
 import { QuoteLink } from '@/components/research/source-record-sheet';
 import { ThemedButton } from '@/components/themed';
 import { errorMessage } from '@/lib/api-client';
@@ -128,6 +129,13 @@ export function MatchCard({
       </View>
 
       {error ? <ErrorBanner message={error} /> : null}
+      {canReview && match.reviewStatus === 'approved' ? (
+        <PrescreenLinkButton
+          patientId={match.patientId}
+          firstName={p?.firstName ?? null}
+          matchIds={[{ id: match.id, label: showStudy ?? 'This study' }]}
+        />
+      ) : null}
       {canReview ? (
         rejecting ? (
           <View style={styles.reject}>

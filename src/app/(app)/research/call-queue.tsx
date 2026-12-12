@@ -17,12 +17,14 @@ import { recordCallOutcome } from '@/api/research';
 import { ErrorBanner } from '@/components/error-banner';
 import { Icon } from '@/components/icon';
 import { CallbackPicker } from '@/components/research/callback-picker';
+import { PrescreenLinkButton } from '@/components/research/prescreen-link-button';
 import { Chip, LoadError, Loading, Notice, ResearchScreen } from '@/components/research/research-screen';
 import { ThemedButton } from '@/components/themed';
 import { useSession } from '@/context/session';
 import { useResearchAccess } from '@/hooks/use-cell';
 import { researchDataKeys, useCallQueue, useStudies } from '@/hooks/use-research';
 import { errorMessage } from '@/lib/api-client';
+import { matchIdFor } from '@/lib/research-outreach';
 import { formatE164 } from '@/lib/phone';
 import {
   CALL_OUTCOMES,
@@ -201,6 +203,11 @@ function QueueRow({
       </View>
 
       {error ? <ErrorBanner message={error} /> : null}
+      <PrescreenLinkButton
+        patientId={item.patientId}
+        firstName={p?.firstName ?? null}
+        matchIds={item.studies.map((s) => ({ id: matchIdFor(s.studyId, item.patientId), label: studyName(s.studyId) }))}
+      />
       {pickingCallback ? (
         <View style={styles.callback}>
           <Text style={[styles.meta, { color: theme.secondaryText }]}>When should we call back?</Text>

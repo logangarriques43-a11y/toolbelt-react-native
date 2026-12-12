@@ -16,6 +16,7 @@ import { bulkApproveMatches, startMatching } from '@/api/research';
 import { ErrorBanner } from '@/components/error-banner';
 import { JobProgress } from '@/components/research/job-progress';
 import { MatchCard } from '@/components/research/match-card';
+import { OutreachPlanner } from '@/components/research/outreach-planner';
 import { Chip, LoadError, Loading, Notice, ResearchScreen } from '@/components/research/research-screen';
 import { useQuoteSource } from '@/components/research/source-record-sheet';
 import { ThemedButton } from '@/components/themed';
@@ -47,6 +48,7 @@ export default function StudyScreen() {
   const [reachedKey, setReachedKey] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNote, setBulkNote] = useState<string | null>(null);
+  const [planning, setPlanning] = useState(false);
 
   // Same tier and same patients = same list (a single review doesn't re-lock it).
   const listKey = `${tier}:${(matches.data ?? []).map((m) => m.id).join(',')}`;
@@ -153,6 +155,13 @@ export default function StudyScreen() {
           )
         ) : null}
         {jobId && coordinate ? <ThemedButton title="Hide progress" kind="quiet" onPress={() => setJobId(null)} style={styles.left} /> : null}
+        {coordinate && s.approvedVersion ? (
+          planning ? (
+            <OutreachPlanner studyId={id} onClose={() => setPlanning(false)} />
+          ) : (
+            <ThemedButton title="Plan outreach to approved patients" icon="calendar.badge.clock" kind="quiet" onPress={() => setPlanning(true)} style={styles.left} />
+          )
+        ) : null}
 
         <View style={[styles.tabs, { borderBottomColor: theme.divider }]} accessibilityRole="tablist">
           {TIERS.map((t) => {

@@ -109,6 +109,20 @@ export default function Research() {
                 }
                 onPress={() => router.push('/research/studies')}
               />
+              <View style={[styles.rule, { backgroundColor: theme.divider }]} />
+              <EntryRow
+                icon="doc.text.fill"
+                title="Forms"
+                subtitle="Registry sign-up, prescreen and contact forms, and consent wording"
+                onPress={() => router.push('/research/forms')}
+              />
+              <View style={[styles.rule, { backgroundColor: theme.divider }]} />
+              <EntryRow
+                icon="text.bubble.fill"
+                title="Message templates"
+                subtitle="Approved words for emails, texts and call scripts"
+                onPress={() => router.push('/research/templates')}
+              />
               {coordinate ? (
                 <>
                   <View style={[styles.rule, { backgroundColor: theme.divider }]} />
