@@ -26,7 +26,7 @@ import { useTattooEntry } from '@/hooks/use-tattoo';
 import { ContentWidthContext } from '@/lib/content-width';
 import { initials, resolveDisplayName } from '@/lib/name';
 import { useIsDesktop } from '@/lib/use-desktop';
-import { RESEARCH_ITEM, WORKSPACE, type WorkspaceItem } from '@/lib/workspace-nav';
+import { RESEARCH_ITEM, RESEARCH_SITE_ROUTES, WORKSPACE, type WorkspaceItem } from '@/lib/workspace-nav';
 import { useAppTheme } from '@/theme/theme-context';
 
 const SIDEBAR_WIDTH = 252;
@@ -122,7 +122,19 @@ function Sidebar() {
     });
 
   const smsActive = phoneNumber?.isActive === true;
-  const groups: NavGroup[] = [
+  // A research site gets Home, Research and Calendar (then Help and Settings
+  // below); the salon groups would open screens the health cell refuses.
+  const groups: NavGroup[] = research.available
+    ? [
+        {
+          items: [
+            { icon: 'house.fill', title: 'Home', route: '/' },
+            { icon: RESEARCH_ITEM.icon, title: RESEARCH_ITEM.title, route: RESEARCH_ITEM.route },
+            ...take('/appointments'),
+          ],
+        },
+      ]
+    : [
     {
       items: [
         { icon: 'house.fill', title: 'Home', route: '/' },
@@ -165,7 +177,7 @@ function Sidebar() {
   // Help and Settings sit at the bottom; anything else added to WORKSPACE later
   // still shows up, under "More", instead of silently missing from the sidebar.
   const bottom = take('/help', '/settings');
-  const rest = workspace.filter((w) => !used.has(pathOf(w.route)));
+  const rest = workspace.filter((w) => !used.has(pathOf(w.route)) && (!research.available || RESEARCH_SITE_ROUTES.has(pathOf(w.route))));
   if (rest.length) groups.push({ title: 'More', items: rest.map(({ icon, title, route }) => ({ icon, title, route })) });
 
   // Highlight the item whose path is the longest prefix of the current one,

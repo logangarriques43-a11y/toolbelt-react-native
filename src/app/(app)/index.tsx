@@ -34,7 +34,7 @@ import { useTattooEntry } from '@/hooks/use-tattoo';
 import { HELPER_DESTINATIONS, unavailableScreens } from '@/lib/helper-destinations';
 import { initials, resolveDisplayName } from '@/lib/name';
 import { useIsDesktop } from '@/lib/use-desktop';
-import { RESEARCH_ITEM, WORKSPACE, type WorkspaceItem } from '@/lib/workspace-nav';
+import { RESEARCH_ITEM, RESEARCH_SITE_ROUTES, WORKSPACE, type WorkspaceItem } from '@/lib/workspace-nav';
 import type { Appointment } from '@/models/appointment';
 import type { Permission } from '@/models/permission';
 import { DISPLAY_FONT } from '@/theme/tokens';
@@ -85,7 +85,12 @@ export default function Dashboard() {
   const researchSite = research.available;
   const workspaceItems: WorkspaceItem[] = [
     ...(research.available ? [RESEARCH_ITEM] : []),
-    ...WORKSPACE.filter((w) => allowed(w.permission) && (!w.feature || has(w.feature))),
+    ...WORKSPACE.filter(
+      (w) =>
+        allowed(w.permission) &&
+        (!w.feature || has(w.feature)) &&
+        (!researchSite || RESEARCH_SITE_ROUTES.has(String(w.route))),
+    ),
   ];
 
   const today = useMemo(

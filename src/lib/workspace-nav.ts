@@ -42,3 +42,10 @@ export const WORKSPACE: WorkspaceItem[] = [
 
 /** The Research area (health cell only); shown when GET /research/access allows it. */
 export const RESEARCH_ITEM: WorkspaceItem = { icon: 'cross.case.fill', title: 'Research', route: '/research' };
+
+/**
+ * A research site (health cell with Research) only gets the tools the health
+ * cell serves besides Research: the rest (special features, website design,
+ * analytics…) would open screens whose requests the health cell refuses.
+ */
+export const RESEARCH_SITE_ROUTES: ReadonlySet<string> = new Set(['/appointments', '/help', '/settings']);
