@@ -79,6 +79,10 @@ export default function Dashboard() {
   // are hidden from owners too, so a Play reviewer signing in as owner doesn't
   // see tiles for modules that aren't set up yet.
   const allowed = (p?: Permission) => !p || can(p);
+  // A research site (health cell with Research) gets a home about research:
+  // no appointment day, counts or "New appointment" (Calendar stays in the
+  // Workspace list).
+  const researchSite = research.available;
   const workspaceItems: WorkspaceItem[] = [
     ...(research.available ? [RESEARCH_ITEM] : []),
     ...WORKSPACE.filter((w) => allowed(w.permission) && (!w.feature || has(w.feature))),
@@ -296,7 +300,12 @@ export default function Dashboard() {
     <View style={[styles.fill, { backgroundColor: theme.background }]}>
       <SafeAreaView style={styles.fill} edges={['top']}>
         <ScrollView contentContainerStyle={[styles.content, desktop && styles.desktopContent]}>
-          {desktop ? (
+          {researchSite ? (
+            <>
+              {header}
+              {workspace}
+            </>
+          ) : desktop ? (
             <>
               {header}
               <View style={styles.desktopColumns}>

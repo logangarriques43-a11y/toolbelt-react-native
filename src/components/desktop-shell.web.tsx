@@ -220,19 +220,22 @@ function Sidebar() {
         </View>
       </View>
 
-      <Pressable
-        onPress={() => router.push('/appointments/create')}
-        style={({ hovered }: { hovered?: boolean }) => [
-          styles.newButton,
-          {
-            backgroundColor: theme.inverse,
-            borderRadius: theme.isEditorial ? 2 : 999,
-            opacity: hovered ? 0.9 : 1,
-          },
-        ]}>
-        <Icon name="plus" size={16} weight="semibold" color={theme.onInverse} />
-        <Text style={[styles.newButtonText, { color: theme.onInverse }]}>New appointment</Text>
-      </Pressable>
+      {/* A research site's home is Research, not appointments. */}
+      {research.available ? null : (
+        <Pressable
+          onPress={() => router.push('/appointments/create')}
+          style={({ hovered }: { hovered?: boolean }) => [
+            styles.newButton,
+            {
+              backgroundColor: theme.inverse,
+              borderRadius: theme.isEditorial ? 2 : 999,
+              opacity: hovered ? 0.9 : 1,
+            },
+          ]}>
+          <Icon name="plus" size={16} weight="semibold" color={theme.onInverse} />
+          <Text style={[styles.newButtonText, { color: theme.onInverse }]}>New appointment</Text>
+        </Pressable>
+      )}
 
       <ScrollView style={styles.fill} contentContainerStyle={styles.nav} showsVerticalScrollIndicator={false}>
         {groups.map((g, gi) =>
