@@ -121,7 +121,25 @@ export interface Criterion {
    * server empties it for exclusions and code rules.
    */
   conditionCodes?: string[];
+  /**
+   * Inclusion only: criteria sharing a label are alternatives ("meets ONE of
+   * the following"); matching counts the group as met when any member is.
+   * Dropping it on save would make every alternative required.
+   */
+  anyOfGroup?: string | null;
   quote: string | null;
+}
+
+/** A group label as the server stores it ("risk_group"), or null. Mirrors criteria.js groupLabel. */
+export function cleanGroup(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const clean = v.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  return clean || null;
+}
+
+/** "risk_group" → "risk group". */
+export function groupLabelText(group: string): string {
+  return group.replace(/[_-]+/g, ' ');
 }
 
 /** Codes kept as-is (the server filters to the codes it knows), de-duplicated. */
@@ -151,6 +169,8 @@ export interface EditableCriterion {
   allowed: Sex[];
   /** Kept on the row even while it's hidden (exclusion / rule), sent only when it applies. */
   conditionCodes: string[];
+  /** "Any one of" group label as typed ("" = none); inclusion only. */
+  anyOfGroup: string;
 }
 
 const LAB_SET = new Set<string>(LAB_NAMES.map((l) => l.value));
@@ -179,11 +199,12 @@ export function toEditable(c: Criterion): EditableCriterion {
     withinMonths: r && (r.kind === 'lab' || r.kind === 'vital') ? numText(r.withinMonths) : '',
     allowed: r?.kind === 'sex' ? [...r.allowed] : [],
     conditionCodes: cleanCodes(c.conditionCodes),
+    anyOfGroup: c.anyOfGroup ?? '',
   };
 }
 
 export function blankCriterion(type: 'inclusion' | 'exclusion' = 'inclusion'): EditableCriterion {
-  return { key: newRowKey(), id: '', type, text: '', quote: null, ruleKind: '', name: '', min: '', max: '', withinMonths: '', allowed: [], conditionCodes: [] };
+  return { key: newRowKey(), id: '', type, text: '', quote: null, ruleKind: '', name: '', min: '', max: '', withinMonths: '', allowed: [], conditionCodes: [], anyOfGroup: '' };
 }
 
 /** "" → null; a number → it; anything else → NaN (an error). */
@@ -228,7 +249,8 @@ export function fromEditable(e: EditableCriterion, index: number): { criterion: 
   const id = e.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || `c${index + 1}`;
   // Mirrors the server: only an inclusion with no code rule keeps its codes.
   const conditionCodes = !rule && e.type === 'inclusion' ? cleanCodes(e.conditionCodes) : [];
-  return { criterion: { id, type: e.type, text, check: rule ? 'code' : 'ai', rule, conditionCodes, quote: e.quote } };
+  const anyOfGroup = e.type === 'inclusion' ? cleanGroup(e.anyOfGroup) : null;
+  return { criterion: { id, type: e.type, text, check: rule ? 'code' : 'ai', rule, conditionCodes, anyOfGroup, quote: e.quote } };
 }
 
 /** The whole editor → criteria to PUT (ids made unique), or the first row's error. */
@@ -260,7 +282,13 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 export function sameCriteria(a: Criterion[] | null | undefined, b: Criterion[] | null | undefined): boolean {
   const strip = (list: Criterion[] | null | undefined) =>
     JSON.stringify(
-      (list ?? []).map((c) => ({ type: c.type, text: c.text.trim(), rule: c.rule, codes: [...cleanCodes(c.conditionCodes)].sort() })),
+      (list ?? []).map((c) => ({
+        type: c.type,
+        text: c.text.trim(),
+        rule: c.rule,
+        codes: [...cleanCodes(c.conditionCodes)].sort(),
+        group: c.type === 'inclusion' ? cleanGroup(c.anyOfGroup) : null,
+      })),
     );
   return strip(a) === strip(b);
 }

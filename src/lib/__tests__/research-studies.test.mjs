@@ -40,7 +40,7 @@ const row = (over = {}) => ({ ...blankCriterion('inclusion'), text: 'Type 2 diab
 test('a row without a rule is an AI check', () => {
   const r = fromEditable(row({ id: 'c1', quote: 'T2DM ≥ 6 months' }), 0);
   assert.deepEqual(r, {
-    criterion: { id: 'c1', type: 'inclusion', text: 'Type 2 diabetes', check: 'ai', rule: null, conditionCodes: [], quote: 'T2DM ≥ 6 months' },
+    criterion: { id: 'c1', type: 'inclusion', text: 'Type 2 diabetes', check: 'ai', rule: null, conditionCodes: [], anyOfGroup: null, quote: 'T2DM ≥ 6 months' },
   });
 });
 
@@ -53,6 +53,7 @@ test('age, lab, vital and sex rules become code checks', () => {
     check: 'code',
     rule: { kind: 'lab', name: 'a1c', min: 7, max: 10.5, withinMonths: 6 },
     conditionCodes: [],
+    anyOfGroup: null,
     quote: null,
   });
   assert.deepEqual(fromEditable(row({ ruleKind: 'vital', name: 'bmi', min: '', max: '40' }), 0).criterion.rule, {
@@ -88,7 +89,7 @@ test('normalizeCriteria numbers errors by row and makes ids unique', () => {
 });
 
 test('toEditable round-trips a stored criterion', () => {
-  const stored = { id: 'c4', type: 'exclusion', text: 'eGFR below 30', check: 'code', rule: { kind: 'lab', name: 'egfr', min: null, max: 30, withinMonths: 12 }, conditionCodes: [], quote: 'eGFR < 30' };
+  const stored = { id: 'c4', type: 'exclusion', text: 'eGFR below 30', check: 'code', rule: { kind: 'lab', name: 'egfr', min: null, max: 30, withinMonths: 12 }, conditionCodes: [], anyOfGroup: null, quote: 'eGFR < 30' };
   const e = toEditable(stored);
   assert.equal(e.max, '30');
   assert.equal(e.min, '');
@@ -335,4 +336,15 @@ test('reasonRows sorts and labels', () => {
 test('funnelFileName is file-system safe', () => {
   assert.equal(funnelFileName('ACME-301: T2D / Obesity (Phase 3)', new Date(2026, 11, 12)), 'funnel-acme-301-t2d-obesity-phase-3-2026-12-12.csv');
   assert.equal(funnelFileName('***', new Date(2026, 0, 2)), 'funnel-study-2026-01-02.csv');
+});
+
+test('anyOfGroup survives the editor and only applies to inclusions', () => {
+  const stored = { id: 'c1', type: 'inclusion', text: 'COPD', check: 'ai', rule: null, conditionCodes: ['copd'], anyOfGroup: 'risk_group', quote: null };
+  const e = toEditable(stored);
+  assert.equal(e.anyOfGroup, 'risk_group');
+  assert.deepEqual(fromEditable(e, 0).criterion, stored);
+  assert.equal(fromEditable({ ...e, anyOfGroup: ' Risk Group! ' }, 0).criterion.anyOfGroup, 'risk_group');
+  assert.equal(fromEditable({ ...e, type: 'exclusion' }, 0).criterion.anyOfGroup, null);
+  assert.equal(fromEditable({ ...e, anyOfGroup: '' }, 0).criterion.anyOfGroup, null);
+  assert.equal(sameCriteria([stored], [{ ...stored, anyOfGroup: null }]), false);
 });

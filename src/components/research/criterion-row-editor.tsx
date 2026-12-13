@@ -20,6 +20,7 @@ import {
   type EditableCriterion,
   type RuleKind,
   type Sex,
+  groupLabelText,
   ruleSummary,
   takesConditionCodes,
 } from '@/lib/research-studies';
@@ -152,6 +153,24 @@ export function CriterionRowEditor({
         </View>
       ) : null}
 
+      {row.type === 'inclusion' ? (
+        <View style={styles.codes}>
+          <Text style={[styles.label, { color: theme.primaryText }]}>Any-one-of group (optional)</Text>
+          <TextInput
+            value={row.anyOfGroup}
+            onChangeText={(anyOfGroup) => set({ anyOfGroup })}
+            placeholder="e.g. risk group"
+            placeholderTextColor={theme.tertiaryText}
+            autoCapitalize="none"
+            style={[...input, styles.group]}
+            accessibilityLabel={`Criterion ${index + 1} any-one-of group`}
+          />
+          <Text style={[styles.hint, { color: theme.tertiaryText }]}>
+            Inclusion criteria with the same group are alternatives: meeting any one of them is enough.
+          </Text>
+        </View>
+      ) : null}
+
       {row.quote ? (
         <Text style={[styles.quote, { color: theme.secondaryText, borderLeftColor: theme.divider }]}>
           Protocol: &ldquo;{row.quote}&rdquo;
@@ -195,9 +214,16 @@ export function CriterionView({ criterion, index }: { criterion: Criterion; inde
       <Text style={[styles.no, { color: theme.secondaryText }]}>{index + 1}</Text>
       <View style={styles.flex}>
         <Text style={{ color: theme.primaryText, fontSize: 15 }}>
-          <Text style={{ fontWeight: '600' }}>{criterion.type === 'exclusion' ? 'Exclude: ' : 'Include: '}</Text>
+          <Text style={{ fontWeight: '600' }}>
+            {criterion.type === 'exclusion' ? 'Exclude: ' : criterion.anyOfGroup ? 'Include (any one of): ' : 'Include: '}
+          </Text>
           {criterion.text}
         </Text>
+        {criterion.type === 'inclusion' && criterion.anyOfGroup ? (
+          <Text style={[styles.hint, { color: theme.secondaryText }]}>
+            Group: {groupLabelText(criterion.anyOfGroup)}. Meeting any one criterion in this group is enough.
+          </Text>
+        ) : null}
         <Text style={[styles.hint, { color: theme.secondaryText }]}>{rule ? `Rule: ${rule}` : 'AI reads the chart'}</Text>
         {takesConditionCodes(criterion) && criterion.conditionCodes?.length ? (
           <Text style={[styles.hint, { color: theme.secondaryText }]}>
@@ -275,6 +301,7 @@ const styles = StyleSheet.create({
   no: { fontSize: 13, fontWeight: '700', minWidth: 18 },
   input: { fontSize: 15, paddingHorizontal: 10, paddingVertical: 8 },
   text: { minHeight: 44 },
+  group: { maxWidth: 260 },
   ruleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   label: { fontSize: 13 },
   hint: { fontSize: 13 },
