@@ -106,8 +106,10 @@ function Sidebar() {
   const { phoneNumber } = useSMS();
   const tattoo = useTattooEntry();
   // Tools the account's cell doesn't run are left out, as tattoo is when off.
-  const { has } = useCellFeatures();
+  const { cell, has } = useCellFeatures();
   const research = useResearchAccess();
+  // Health-cell accounts get the research layout from the first render.
+  const researchSite = research.available || cell === 'health';
 
   const allowed = (w: WorkspaceItem) => (!w.permission || can(w.permission)) && (!w.feature || has(w.feature));
   const workspace = WORKSPACE.filter(allowed);
@@ -124,12 +126,12 @@ function Sidebar() {
   const smsActive = phoneNumber?.isActive === true;
   // A research site gets Home, Research and Calendar (then Help and Settings
   // below); the salon groups would open screens the health cell refuses.
-  const groups: NavGroup[] = research.available
+  const groups: NavGroup[] = researchSite
     ? [
         {
           items: [
             { icon: 'house.fill', title: 'Home', route: '/' },
-            { icon: RESEARCH_ITEM.icon, title: RESEARCH_ITEM.title, route: RESEARCH_ITEM.route },
+            ...(research.available ? [{ icon: RESEARCH_ITEM.icon, title: RESEARCH_ITEM.title, route: RESEARCH_ITEM.route }] : []),
             ...take('/appointments'),
           ],
         },
@@ -177,7 +179,7 @@ function Sidebar() {
   // Help and Settings sit at the bottom; anything else added to WORKSPACE later
   // still shows up, under "More", instead of silently missing from the sidebar.
   const bottom = take('/help', '/settings');
-  const rest = workspace.filter((w) => !used.has(pathOf(w.route)) && (!research.available || RESEARCH_SITE_ROUTES.has(pathOf(w.route))));
+  const rest = workspace.filter((w) => !used.has(pathOf(w.route)) && (!researchSite || RESEARCH_SITE_ROUTES.has(pathOf(w.route))));
   if (rest.length) groups.push({ title: 'More', items: rest.map(({ icon, title, route }) => ({ icon, title, route })) });
 
   // Highlight the item whose path is the longest prefix of the current one,
@@ -233,7 +235,7 @@ function Sidebar() {
       </View>
 
       {/* A research site's home is Research, not appointments. */}
-      {research.available ? null : (
+      {researchSite ? null : (
         <Pressable
           onPress={() => router.push('/appointments/create')}
           style={({ hovered }: { hovered?: boolean }) => [

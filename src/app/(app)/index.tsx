@@ -54,7 +54,7 @@ export default function Dashboard() {
   const chat = useHelperChat();
   // Tools the account's cell doesn't run are left out (the health cell runs
   // only core + research), the same way tattoo rows hide when it's off.
-  const { has } = useCellFeatures();
+  const { cell, has } = useCellFeatures();
   const research = useResearchAccess();
   const bookingPage = useQuery({ queryKey: ['booking-page'], queryFn: getBookingPage, enabled: has('publicBooking') });
   const tattoo = useTattooEntry();
@@ -82,7 +82,9 @@ export default function Dashboard() {
   // A research site (health cell with Research) gets a home about research:
   // no appointment day, counts or "New appointment" (Calendar stays in the
   // Workspace list).
-  const researchSite = research.available;
+  // Keyed to the cell, known at once, so the salon layout never flashes while
+  // /research/access loads; the Research row itself waits for that answer.
+  const researchSite = research.available || cell === 'health';
   const workspaceItems: WorkspaceItem[] = [
     ...(research.available ? [RESEARCH_ITEM] : []),
     ...WORKSPACE.filter(
