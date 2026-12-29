@@ -75,13 +75,13 @@ test('amounts and refill limits are checked against what the server allows', () 
   assert.equal(refillLimitProblem(1000001, 10000, 1000000), 'high');
 });
 
-const account = (extra = {}) => ({ balanceCents: 0, hasSavedCard: true, autoRefill: { enabled: false, amountCents: 5000 }, ...extra });
+const account = (extra = {}) => ({ balanceCents: 0, hasAddedMoney: false, hasSavedCard: true, autoRefill: { enabled: false, amountCents: 5000 }, ...extra });
 
 test('refills can’t be turned on during a trial, when the card would be charged at once', () => {
   assert.equal(canManageRefill({ access: { state: 'trial', reason: null }, account: account() }), false);
   assert.equal(canManageRefill({ access: { state: 'paused', reason: 'trial_over' }, account: account() }), false);
-  assert.equal(canManageRefill({ access: { state: 'active', reason: null }, account: account({ balanceCents: 1 }) }), true);
-  assert.equal(canManageRefill({ access: { state: 'paused', reason: 'balance_empty' }, account: account() }), true);
+  assert.equal(canManageRefill({ access: { state: 'active', reason: null }, account: account({ balanceCents: 1, hasAddedMoney: true }) }), true);
+  assert.equal(canManageRefill({ access: { state: 'paused', reason: 'balance_empty' }, account: account({ hasAddedMoney: true }) }), true);
   // Whatever else is true, refills that are on can be turned off.
   assert.equal(canManageRefill({ access: { state: 'trial', reason: null }, account: account({ autoRefill: { enabled: true, amountCents: 10000 } }) }), true);
 });
@@ -89,9 +89,9 @@ test('refills can’t be turned on during a trial, when the card would be charge
 test('the refill switch starts on the first time, then as they left it', () => {
   const start = (state, reason, extra) => startingRefill({ access: { state, reason }, account: account(extra) });
   assert.deepEqual(start('trial', null), { enabled: true, monthlyLimitCents: null });
-  assert.deepEqual(start('active', null, { balanceCents: 500 }), { enabled: false, monthlyLimitCents: null });
-  assert.deepEqual(start('paused', 'owner', { autoRefill: { enabled: false, amountCents: 10000, monthlyLimitCents: 30000 } }), { enabled: false, monthlyLimitCents: 30000 });
-  assert.deepEqual(start('active', null, { autoRefill: { enabled: true, amountCents: 10000, monthlyLimitCents: 30000 } }), { enabled: true, monthlyLimitCents: 30000 });
+  assert.deepEqual(start('active', null, { hasAddedMoney: true }), { enabled: false, monthlyLimitCents: null });
+  assert.deepEqual(start('paused', 'owner', { hasAddedMoney: true, autoRefill: { enabled: false, amountCents: 10000, monthlyLimitCents: 30000 } }), { enabled: false, monthlyLimitCents: 30000 });
+  assert.deepEqual(start('active', null, { hasAddedMoney: true, autoRefill: { enabled: true, amountCents: 10000, monthlyLimitCents: 30000 } }), { enabled: true, monthlyLimitCents: 30000 });
 });
 
 test('days left count the last part-day and stop at 0', () => {
@@ -137,42 +137,38 @@ test('a pause says why, and never offers to take money before ads are open', () 
   for (const reason of ['trial_over', 'balance_empty', 'refunded']) assert.equal(pausedCopy(reason, false).action, null);
 });
 
-const item = (extra = {}) => ({ id: 'a', type: 'post', status: 'draft', needsOwner: false, payload: { headline: 'Hi', body: 'Hello' }, ...extra });
+const item = (extra = {}) => ({ id: 'a', type: 'post', status: 'draft', needsOwner: false, runsByItself: true, payload: { headline: 'Hi', body: 'Hello' }, ...extra });
 const owner = { isOwner: true, canManage: true };
 const manager = { isOwner: false, canManage: true };
 const viewer = { isOwner: false, canManage: false };
 const RULES = {
   autopilot: true, previewHours: 24, working: true,
-  permissions: { messagePastClients: true, smallDiscounts: true, replyGoodReviews: true },
 };
-const without = (permission) => ({ ...RULES, permissions: { ...RULES.permissions, [permission]: false } });
 
 test('who can do what with a plan item', () => {
-  assert.deepEqual(planItemState(item(), owner, RULES), { label: 'untold', canApprove: true, canStop: true, canEdit: true, canShare: false });
-  assert.deepEqual(planItemState(item(), viewer, RULES), { label: 'untold', canApprove: false, canStop: false, canEdit: false, canShare: false });
-  assert.equal(planItemState(item({ needsOwner: true }), owner, without('smallDiscounts')).label, 'needs_owner');
-  assert.equal(planItemState(item({ needsOwner: true }), owner, RULES).canApprove, true);
-  assert.equal(planItemState(item({ needsOwner: true }), manager, RULES).canApprove, false);
+  assert.deepEqual(planItemState(item(), owner), { label: 'untold', canApprove: true, canStop: true, canEdit: true, canShare: false });
+  assert.deepEqual(planItemState(item(), viewer), { label: 'untold', canApprove: false, canStop: false, canEdit: false, canShare: false });
+  assert.equal(planItemState(item({ needsOwner: true, runsByItself: false }), owner).label, 'needs_owner');
+  assert.equal(planItemState(item({ needsOwner: true }), owner).canApprove, true);
+  assert.equal(planItemState(item({ needsOwner: true }), manager).canApprove, false);
   // A small discount the owner allows still goes ahead by itself.
-  assert.equal(planItemState(item({ needsOwner: true, autoApproveAt: '2027-01-02T00:00:00Z' }), owner, RULES).label, 'scheduled');
+  assert.equal(planItemState(item({ needsOwner: true, autoApproveAt: '2027-01-02T00:00:00Z' }), owner).label, 'scheduled');
 });
 
 test('a draft says truthfully whether it goes ahead by itself', () => {
   const now = new Date(2027, 0, 5, 22, 0);
-  const line = (i, rules = RULES, isOwner = true) => planItemLine(i, planItemState(i, { isOwner, canManage: true }, rules).label, isOwner, rules, now);
+  const line = (i, rules = RULES, isOwner = true) => planItemLine(i, planItemState(i, { isOwner, canManage: true }).label, isOwner, rules, now);
   const at = (h) => new Date(2027, 0, 6, h).toISOString();
   // The owner hasn't been told yet, so there's no time.
   assert.match(line(item()), /24 hours after we tell you/);
   assert.match(line(item({ autoApproveAt: at(9) })), /tomorrow at 9:00 AM/);
   assert.match(line(item({ autoApproveAt: new Date(2027, 0, 5, 21).toISOString() })), /next few minutes/);
   assert.match(line(item({ autoApproveAt: at(9) }), { ...RULES, working: false }), /On hold/);
-  assert.equal(line(item(), { ...RULES, autopilot: false }), 'Waiting for an OK.');
+  assert.equal(line(item({ runsByItself: false })), 'Waiting for an OK.');
   // Emailing past clients was turned off, so this one waits even on autopilot.
-  assert.equal(line(item({ type: 'winback' }), without('messagePastClients')), 'Waiting for an OK.');
-  // "Never goes out without it" is only said when that's certain.
-  assert.match(line(item({ needsOwner: true })), /small discount you allow can go ahead/);
-  assert.match(line(item({ needsOwner: true }), without('smallDiscounts')), /never goes out without it/);
-  assert.match(line(item({ needsOwner: true, type: 'review_reply' })), /never goes out without it/);
+  assert.equal(line(item({ type: 'winback', runsByItself: false })), 'Waiting for an OK.');
+  assert.match(line(item({ needsOwner: true })), /24 hours after we tell you/); // a small discount they allow
+  assert.match(line(item({ needsOwner: true, runsByItself: false })), /never goes out without it/);
 });
 
 test('the home line about the plan', () => {
@@ -182,15 +178,15 @@ test('the home line about the plan', () => {
   assert.match(planSummary([item({ status: 'sent' })], RULES, now), /Nothing needs you/);
   assert.match(planSummary([item(), item({ autoApproveAt: new Date(2027, 0, 6, 9).toISOString() })], RULES, now), /2 things to look at\. The first goes ahead by itself tomorrow/);
   assert.match(planSummary([item()], RULES, now), /We tell you a day before/);
-  assert.match(planSummary([item()], { ...RULES, autopilot: false }, now), /until it’s approved/);
+  assert.match(planSummary([item({ runsByItself: false })], { ...RULES, autopilot: false }, now), /until it’s approved/);
 });
 
 test('approved posts can be stopped or shared, sent ones left alone', () => {
-  assert.deepEqual(planItemState(item({ status: 'approved' }), manager, RULES), { label: 'approved', canApprove: false, canStop: true, canEdit: false, canShare: true });
-  assert.equal(planItemState(item({ status: 'approved', type: 'winback' }), manager, RULES).canShare, false);
-  assert.equal(planItemState(item({ status: 'rejected' }), manager, RULES).canApprove, true);
+  assert.deepEqual(planItemState(item({ status: 'approved' }), manager), { label: 'approved', canApprove: false, canStop: true, canEdit: false, canShare: true });
+  assert.equal(planItemState(item({ status: 'approved', type: 'winback' }), manager).canShare, false);
+  assert.equal(planItemState(item({ status: 'rejected' }), manager).canApprove, true);
   for (const status of ['sent', 'sending', 'brand_new_status']) {
-    const s = planItemState(item({ status }), owner, RULES);
+    const s = planItemState(item({ status }), owner);
     assert.equal(s.canApprove || s.canStop || s.canEdit || s.canShare, false);
   }
 });

@@ -32,7 +32,7 @@ export function PlanItemCard({ item, action, rules, current }: {
 }) {
   const { run, busy } = action;
   const who = useMarketingRole();
-  const state = planItemState(item, who, rules);
+  const state = planItemState(item, who);
   const [editing, setEditing] = useState(false);
   const isPost = item.type === 'post';
   const words = item.payload;

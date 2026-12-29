@@ -58,7 +58,7 @@ function Week({ name, week, action, rules, current = false }: {
       />
     );
   }
-  const ready = week.items.filter((i) => i.status === 'draft' && planItemState(i, who, rules).canApprove);
+  const ready = week.items.filter((i) => i.status === 'draft' && planItemState(i, who).canApprove);
   const approveAll = () =>
     Alert.alert(
       `Approve all of ${name}?`,
