@@ -13,7 +13,7 @@ export const FeatureFlags = {
   accounting: false, // Financial Reports + Tax & Expenses
   inventory: false,
   vending: false,
-  marketing: false,
+  marketing: true, // the backend's GET /marketing/status decides who can use it
   importData: true, // imports Clients/Services/Appointments (all shipped)
   waitlist: false, // hidden for v1.0 — not needed yet
 } as const;
