@@ -17,6 +17,16 @@ export function fullMoney(value: number): string {
   return usd.format(value);
 }
 
+/** Integer cents as full USD: 7680 → "$76.80". */
+export function centsMoney(cents: number): string {
+  return fullMoney(cents / 100);
+}
+
+/** Integer cents without empty cents: 10000 → "$100", 12050 → "$120.50". */
+export function shortCentsMoney(cents: number): string {
+  return centsMoney(cents).replace(/\.00$/, '');
+}
+
 /** Rounds to 2 decimals and strips trailing zeros: 1.00 → "1", 1.10 → "1.1". */
 function trimmedDecimals(value: number): string {
   const rounded = Math.round(value * 100) / 100;

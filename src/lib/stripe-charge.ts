@@ -3,8 +3,7 @@
  * PaymentService card flow. `useCardCharge()` returns a `charge()` that:
  *
  *   POST /stripe/payments/create-intent (integer cents, idempotency UUID)
- *   → initStripe({ publishableKey, stripeAccountId }) for the connected account
- *   → initPaymentSheet → presentPaymentSheet
+ *   → presentCardSheet (`card-sheet.ts`) on the connected account
  *   → POST /stripe/payments/confirm-status for the card brand / last 4.
  *
  * It resolves to the charge details, or `null` when the customer cancelled the
@@ -13,10 +12,10 @@
  * browser build uses `stripe-charge.web.ts` instead of this file.
  */
 
-import { initPaymentSheet, initStripe, PaymentSheetError, presentPaymentSheet } from '@stripe/stripe-react-native';
 import { useCallback } from 'react';
 
 import { createPaymentIntent } from '@/api/stripe';
+import { presentCardSheet } from '@/lib/card-sheet';
 import { uuid } from '@/lib/id';
 import {
   assertChargeable,
@@ -37,26 +36,13 @@ export function useCardCharge() {
       idempotencyKey: uuid(),
     });
 
-    await initStripe({
-      publishableKey: intent.publishableKey,
-      stripeAccountId: intent.stripeAccountId,
-      urlScheme: 'toolbelt',
+    const paid = await presentCardSheet({
+      ...intent,
+      mode: 'payment',
+      title: 'Card Payment',
+      submitLabel: 'Pay',
     });
-
-    const init = await initPaymentSheet({
-      paymentIntentClientSecret: intent.clientSecret,
-      customerId: intent.customerId,
-      customerEphemeralKeySecret: intent.ephemeralKey,
-      merchantDisplayName: 'ToolBelt',
-      returnURL: 'toolbelt://stripe/payment-complete',
-    });
-    if (init.error) throw new Error(init.error.message);
-
-    const presented = await presentPaymentSheet();
-    if (presented.error) {
-      if (presented.error.code === PaymentSheetError.Canceled) return null;
-      throw new Error(presented.error.message);
-    }
+    if (!paid) return null;
 
     return succeededChargeResult(intent.paymentIntentId);
   }, []);

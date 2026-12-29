@@ -71,6 +71,9 @@ export function ThemedButton({
     <Pressable
       onPress={onPress}
       disabled={loading || disabled}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: loading || disabled, busy: loading }}
       style={({ pressed }) => [
         styles.button,
         {
