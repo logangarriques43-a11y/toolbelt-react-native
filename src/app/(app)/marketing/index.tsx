@@ -85,7 +85,7 @@ function Started({ overview: o }: { overview: MarketingOverview }) {
     <Columns
       left={
         <>
-          {o.access.state === 'paused' ? <Paused overview={o} /> : null}
+          {o.access.state === 'paused' ? <Paused overview={o} /> : <Body small>{statusLine(o, centsMoney(o.account.balanceCents), new Date())}</Body>}
           {o.access.reason === 'trial_over' ? <TrialOver /> : null}
           {finish ? <FinishOnTikTok post={finish} /> : null}
           {o.access.working ? <NextUp overview={o} /> : null}
@@ -174,7 +174,7 @@ function More({ overview: o }: { overview: MarketingOverview }) {
         <LinkRow icon="calendar" title="Weekly plan" detail="Everything going out, and what to change" onPress={() => router.push('/marketing/plan')} />
         <LinkRow icon="megaphone.fill" title="Ads" detail="Cost extra. Nothing runs until you start one" onPress={() => router.push('/marketing/ads')} />
         <LinkRow icon="photo.fill" title="Past posts" onPress={() => router.push('/marketing/posts')} />
-        <LinkRow icon="gearshape.fill" title="Settings" detail={statusLine(o, centsMoney(o.account.balanceCents), new Date())} last onPress={() => router.push('/marketing/settings')} />
+        <LinkRow icon="gearshape.fill" title="Settings" detail="Goal, looks, accounts and money" last onPress={() => router.push('/marketing/settings')} />
       </View>
     </Card>
   );

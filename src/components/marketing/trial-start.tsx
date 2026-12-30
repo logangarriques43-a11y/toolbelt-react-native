@@ -78,11 +78,10 @@ export function TrialStart({ overview }: { overview: MarketingOverview }) {
           <Body strong>The free trial has already been used for this business.</Body>
         ) : isOwner ? (
           <>
-            <Body strong>No monthly price. The trial never charges your card. After it, you pay only if you choose to add money.</Body>
+            <Body strong>No monthly price. We ask for a card so each business gets one trial, but the trial never charges it. After it, you pay only if you choose to add money.</Body>
             <ActionError message={error} />
             <ThemedButton title={`Start ${trial.days} days free`} loading={busy !== null} onPress={start} />
             <TermsLine terms={terms} action={`Start ${trial.days} days free`} />
-            <Body small>We ask for a card so each business gets one trial.</Body>
           </>
         ) : (
           <Body strong>Ask the owner of the business to start it.</Body>
