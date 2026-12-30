@@ -211,7 +211,7 @@ function Sidebar() {
 
       <Pressable
         onPress={() => router.push('/appointments/create')}
-        style={({ hovered }: { hovered?: boolean }) => [
+        style={({ hovered }: { hovered?: boolean; pressed: boolean }) => [
           styles.newButton,
           {
             backgroundColor: theme.inverse,
@@ -261,7 +261,7 @@ function Sidebar() {
           <Pressable
             onPress={confirmSignOut}
             accessibilityLabel="Sign out"
-            style={({ hovered }: { hovered?: boolean }) => [
+            style={({ hovered }: { hovered?: boolean; pressed: boolean }) => [
               styles.signOut,
               { borderRadius: theme.isEditorial ? 2 : 8 },
               hovered && { backgroundColor: theme.inputBackground },
@@ -281,7 +281,7 @@ function SidebarLink({ item, active, onPress }: { item: NavItem; active: boolean
       onPress={onPress}
       role="link"
       aria-current={active ? 'page' : undefined}
-      style={({ hovered }: { hovered?: boolean }) => [
+      style={({ hovered }: { hovered?: boolean; pressed: boolean }) => [
         styles.link,
         { borderRadius: theme.isEditorial ? 2 : 10 },
         active

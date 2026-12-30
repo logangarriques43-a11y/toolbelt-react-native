@@ -10,7 +10,6 @@
  * to `onUnlocked`, or call `onPurchasePending` if it's still being set up.
  */
 
-import { sendEmailVerification } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -27,9 +26,9 @@ import { AiSmsPaywallView } from '@/components/sms/ai-sms-paywall-view';
 import { presentStripeForm } from '@/components/web/stripe-form-host';
 import { useSession } from '@/context/session';
 import { ApiError, errorMessage } from '@/lib/api-client';
-import { auth } from '@/lib/firebase';
 import { fullMoney } from '@/lib/compact-money';
 import { uuid } from '@/lib/id';
+import { ensureVerifiedEmail, promptToVerifyEmail } from '@/lib/verified-email';
 
 const POLL_ATTEMPTS = 12;
 const POLL_DELAY_MS = 2500;
@@ -89,50 +88,12 @@ export function AiSmsPaywall({
     [onUnlocked, onPurchasePending],
   );
 
-  /**
-   * The free trial needs a verified email (abuse guard on the backend). Re-read
-   * the account first, since they may have just clicked the link, and refresh the
-   * ID token so the server sees the new `email_verified` claim. Otherwise offer
-   * to resend the email.
-   */
-  const ensureVerifiedEmail = async (): Promise<boolean> => {
-    const user = auth.currentUser;
-    if (!user) return false;
-    if (!user.emailVerified) await user.reload();
-    if (auth.currentUser?.emailVerified) {
-      await auth.currentUser.getIdToken(true);
-      return true;
-    }
-    promptToVerify();
-    return false;
-  };
-
-  const promptToVerify = () => {
-    const user = auth.currentUser;
-    if (!user) return;
-    Alert.alert(
-      'Verify your email first',
-      `To start the free trial, open the verification email we sent to ${user.email ?? 'your inbox'}, tap the link, then come back and try again.`,
-      [
-        { text: 'OK', style: 'cancel' },
-        {
-          text: 'Resend email',
-          onPress: () =>
-            sendEmailVerification(user).then(
-              () => Alert.alert('Email sent', 'Check your inbox (and spam folder) for the verification link.'),
-              (err) => Alert.alert("Couldn't send the email", errorMessage(err, 'Please try again in a minute.')),
-            ),
-        },
-      ],
-    );
-  };
-
   /** The backend's trial refusals carry a `code`; each gets its own next step. */
   const handleTrialRefusal = (err: unknown): boolean => {
     const code = err instanceof ApiError ? err.code : undefined;
     switch (code) {
       case 'EMAIL_UNVERIFIED':
-        promptToVerify();
+        promptToVerifyEmail();
         return true;
       case 'TRIAL_USED':
       case 'NOT_ELIGIBLE':

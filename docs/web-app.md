@@ -14,6 +14,8 @@ of these seams:
 | Phone feature | Browser replacement |
 | --- | --- |
 | Stripe PaymentSheet (`lib/stripe-charge.ts`) | Stripe Payment Element in a dialog (`components/web/stripe-form-host.tsx`, `lib/stripe-charge.web.ts`) |
+| Saving a card or adding Marketing money (`lib/card-sheet.ts`) | The same Payment Element dialog (`lib/card-sheet.web.ts`) |
+| Connecting Marketing accounts (in-app browser, back through `toolbelt://marketing-connect`) | Same-tab redirect. The backend sends web users back to `/marketing-connect` (`returnTo: 'web'`). |
 | Tap to Pay (`lib/stripe-terminal.tsx`) | Hidden (`TAP_TO_PAY_SUPPORTED`). Needs phone NFC. |
 | AI Texting via Google Play / RevenueCat | Stripe subscription with a 14-day free trial (`components/sms/ai-sms-paywall.web.tsx`, `api/sms-subscription.ts`). Manage/cancel via the Stripe portal (`lib/billing-portal.ts`). |
 | `Alert.alert` (a no-op in react-native-web) | Themed in-page dialog (`components/web/alert-host.tsx`) |

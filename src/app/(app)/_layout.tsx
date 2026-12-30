@@ -22,6 +22,7 @@ import { TimeOffProvider } from '@/context/time-off-store';
 import { VendorProvider } from '@/context/vendor-store';
 import { WorkingHoursProvider } from '@/context/working-hours-store';
 import { useSession } from '@/context/session';
+import { useReturnToMarketing } from '@/hooks/use-return-to-marketing';
 import { onTwoFactorRequired } from '@/lib/api-client';
 
 /**
@@ -84,6 +85,7 @@ function TwoFactorRequiredAlert() {
 }
 
 export default function AppLayout() {
+  useReturnToMarketing();
   return (
     <PermissionsProvider>
     <BusinessSettingsProvider>

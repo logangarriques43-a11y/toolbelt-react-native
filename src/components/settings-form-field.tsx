@@ -17,6 +17,8 @@ export function SettingsFormField({
   keyboardType,
   autoCapitalize,
   error,
+  multiline,
+  maxLength,
 }: {
   label: string;
   placeholder: string;
@@ -25,6 +27,8 @@ export function SettingsFormField({
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: 'none' | 'words';
   error?: string;
+  multiline?: boolean;
+  maxLength?: number;
 }) {
   const theme = useAppTheme();
   return (
@@ -32,19 +36,23 @@ export function SettingsFormField({
       <Text style={[styles.label, { color: theme.secondaryText }]}>{label.toUpperCase()}</Text>
       <TextInput
         value={value}
+        accessibilityLabel={label}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.tertiaryText}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
-        autoCorrect={false}
+        autoCorrect={multiline === true}
+        multiline={multiline}
+        maxLength={maxLength}
         style={[
           styles.input,
           { backgroundColor: theme.inputBackground, color: theme.primaryText },
+          multiline ? styles.multiline : null,
           error ? styles.inputError : null,
         ]}
       />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text role="alert" style={styles.error}>{error}</Text> : null}
     </View>
   );
 }
@@ -53,6 +61,7 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   label: { fontSize: 13, fontWeight: '600', letterSpacing: 0.5 },
   input: { fontSize: 16, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 10 },
+  multiline: { minHeight: 140, textAlignVertical: 'top' },
   inputError: { borderWidth: 1.5, borderColor: 'rgba(255,59,48,0.6)' },
   error: { fontSize: 12, color: iOSColors.red },
 });
