@@ -206,6 +206,11 @@ export function parseDollars(text: string): number | null {
   return Number(m[1].replace(/,/g, '')) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
 }
 
+/** An amount in cents handed over in a link ("10000"), or null. It only fills in the field. */
+export function centsParam(value: unknown): number | null {
+  return typeof value === 'string' && /^[1-9]\d{0,7}$/.test(value) ? Number(value) : null;
+}
+
 /** What's wrong with an amount to add, or null. */
 export function amountProblem(cents: number | null, funding: Pick<Funding, 'minCents' | 'maxCents'>): 'missing' | 'low' | 'high' | null {
   if (cents === null) return 'missing';

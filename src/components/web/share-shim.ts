@@ -16,6 +16,8 @@
 
 import { Alert, Share, type ShareAction, type ShareContent, type ShareOptions } from 'react-native';
 
+import { downloadBlob } from '@/components/web/download-blob';
+
 function looksLikeFileContent(text: string): boolean {
   return text.includes('\n') && text.length > 120;
 }
@@ -33,14 +35,7 @@ function fileNameFor(title: string | undefined, text: string): string {
 
 function download(text: string, fileName: string) {
   const type = fileName.endsWith('.csv') ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8';
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(new Blob([text], { type }), fileName);
 }
 
 let installed = false;

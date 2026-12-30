@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
 
 import { decidePlanItem, editPlanItem, getPostWords, markPlanItemPosted } from '@/api/marketing';
+import { PictureShapes } from '@/components/marketing/picture-shapes';
 import { SettingsFormField } from '@/components/settings-form-field';
 import { ActionError, Body, Card, openPage } from '@/components/marketing/ui';
 import { ThemedButton } from '@/components/themed';
@@ -34,6 +35,7 @@ export function PlanItemCard({ item, action, rules, current }: {
   const who = useMarketingRole();
   const state = planItemState(item, who);
   const [editing, setEditing] = useState(false);
+  const [shapes, setShapes] = useState(false);
   const isPost = item.type === 'post';
   const words = item.payload;
 
@@ -77,6 +79,12 @@ export function PlanItemCard({ item, action, rules, current }: {
             />
           ) : isPost && words.headline && (state.label !== 'sent' && state.label !== 'stopped') ? (
             <Body small>The picture is being made. It shows up here in a few minutes.</Body>
+          ) : null}
+          {isPost && item.imageUrl && words.headline && state.label !== 'stopped' ? (
+            <>
+              <ThemedButton title={shapes ? 'Hide other shapes' : 'Get it in other shapes'} kind="quiet" onPress={() => setShapes((on) => !on)} />
+              {shapes ? <PictureShapes itemId={item.id} headline={words.headline} /> : null}
+            </>
           ) : null}
           {isPost ? null : <Body small>{item.summary}</Body>}
           {words.subject ? <Body strong>{previewWords(words.subject)}</Body> : null}

@@ -21,6 +21,7 @@ import {
   useMarketingRole,
   useMarketingStatus,
   useSocialPosts,
+  useStrategy,
   useTrialReport,
 } from '@/hooks/use-marketing';
 import { centsMoney, shortCentsMoney } from '@/lib/compact-money';
@@ -76,12 +77,14 @@ function Started({ overview: o }: { overview: MarketingOverview }) {
       <StatusCard overview={o} />
       {o.access.reason === 'trial_over' ? <TrialOver /> : null}
       <Problems overview={o} undone={undone} />
+      <PickGoal />
       {showSteps ? <Checklist rows={steps} /> : null}
     </>
   );
   const right = (
     <>
       <PlanCard overview={o} />
+      <GrowCard />
       <ResultsCard />
       <PostsCard />
     </>
@@ -225,6 +228,41 @@ function PlanCard({ overview: o }: { overview: MarketingOverview }) {
     <Card title="Your weekly plan">
       <Body>{line}</Body>
       <ThemedButton title="See the plan" kind="quiet" onPress={() => router.push('/marketing/plan')} />
+    </Card>
+  );
+}
+
+/** Shown until someone picks a goal. The posts and ads are written toward it. */
+function PickGoal() {
+  const router = useRouter();
+  const { canManage } = useMarketingRole();
+  const strategy = useStrategy();
+  if (!canManage || strategy.data?.chosen !== false) return null;
+  return (
+    <Card title="Pick your goal">
+      <Body>Tell us what you want most, like new clients or fuller quiet days. Your posts and ads are written with it in mind.</Body>
+      <ThemedButton title="Make your plan" onPress={() => router.push('/marketing/strategy')} />
+    </Card>
+  );
+}
+
+function GrowCard() {
+  const router = useRouter();
+  const strategy = useStrategy();
+  const s = strategy.data;
+  const goal = s?.chosen ? s.goals.find((g) => g.id === s.goal)?.title : undefined;
+  return (
+    <Card title="Plan and ads">
+      <View>
+        <LinkRow
+          icon="list.clipboard.fill"
+          title="Your plan"
+          detail={goal ? `Goal: ${goal}` : s ? 'No goal picked yet' : 'Your goal, and how we work toward it'}
+          onPress={() => router.push('/marketing/strategy')}
+        />
+        <LinkRow icon="megaphone.fill" title="Ads" detail="Facebook and Instagram" onPress={() => router.push('/marketing/ads')} />
+        <LinkRow icon="storefront.fill" title="Competitors" detail="What changed on their websites" last onPress={() => router.push('/marketing/competitors')} />
+      </View>
     </Card>
   );
 }
