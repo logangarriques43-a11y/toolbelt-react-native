@@ -16,7 +16,7 @@ import { ScreenHeader } from '@/components/screen-header';
 import { ThemedButton, ThemedIconTile } from '@/components/themed';
 import { marketingError } from '@/hooks/use-marketing';
 import { centsMoney } from '@/lib/compact-money';
-import { fundingSplit, type MarketingTerms } from '@/lib/marketing';
+import type { FundingSplit, MarketingTerms } from '@/lib/marketing';
 import { useAppTheme } from '@/theme/theme-context';
 
 /** A Marketing screen: permission check, header, one scrolling column. */
@@ -169,6 +169,47 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
+function TickBox({ on, round = false }: { on: boolean; round?: boolean }) {
+  const theme = useAppTheme();
+  return (
+    <View
+      style={[
+        styles.box,
+        round && styles.boxRound,
+        { borderColor: on ? theme.accent : theme.tertiaryText, backgroundColor: on ? theme.accent : 'transparent' },
+      ]}>
+      {on ? <Icon name="checkmark" size={14} color={theme.onAccent} /> : null}
+    </View>
+  );
+}
+
+/** A choice that needs a line or two to explain. `radio`: one of the list. `checkbox`: several. */
+export function ChoiceRow({ kind, title, detail, selected, onPress, disabled = false }: {
+  kind: 'radio' | 'checkbox';
+  title: string;
+  detail?: string;
+  selected: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={kind}
+      accessibilityLabel={detail ? `${title}. ${detail}` : title}
+      accessibilityState={{ checked: selected, disabled }}
+      aria-checked={selected}
+      style={({ pressed }) => [styles.row, (pressed || disabled) && styles.pressed]}>
+      <TickBox on={selected} round={kind === 'radio'} />
+      <View style={styles.flex}>
+        <Body strong>{title}</Body>
+        {detail ? <Body small>{detail}</Body> : null}
+      </View>
+    </Pressable>
+  );
+}
+
 export function Chips({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View role="radiogroup" aria-label={label} style={styles.chips}>
@@ -178,9 +219,8 @@ export function Chips({ label, children }: { label: string; children: ReactNode 
 }
 
 /** Where one amount of money goes, shown before anyone pays. */
-export function SplitTable({ totalCents }: { totalCents: number }) {
+export function SplitTable({ split }: { split: FundingSplit }) {
   const theme = useAppTheme();
-  const split = fundingSplit(totalCents);
   const rows: [string, number, boolean][] = [
     ['You pay', split.totalCents, true],
     ['ToolBelt’s fee (20%)', split.feeCents, false],
@@ -220,13 +260,7 @@ export function TermsCheck({ terms, agreed, onChange }: { terms: MarketingTerms;
           aria-checked={agreed}
           accessibilityLabel="I agree to the Marketing terms"
           style={styles.check}>
-          <View
-            style={[
-              styles.box,
-              { borderColor: agreed ? theme.accent : theme.tertiaryText, backgroundColor: agreed ? theme.accent : 'transparent' },
-            ]}>
-            {agreed ? <Icon name="checkmark" size={14} color={theme.onAccent} /> : null}
-          </View>
+          <TickBox on={agreed} />
           <View style={styles.flex}>
             <Body>I agree to the Marketing terms.</Body>
           </View>
@@ -272,5 +306,6 @@ const styles = StyleSheet.create({
   terms: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   check: { flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, paddingVertical: 4 },
   box: { width: 22, height: 22, borderWidth: 1.5, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  boxRound: { borderRadius: 11 },
   link: { fontSize: 14, fontWeight: '600' },
 });

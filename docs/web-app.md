@@ -20,6 +20,7 @@ of these seams:
 | AI Texting via Google Play / RevenueCat | Stripe subscription with a 14-day free trial (`components/sms/ai-sms-paywall.web.tsx`, `api/sms-subscription.ts`). Manage/cancel via the Stripe portal (`lib/billing-portal.ts`). |
 | `Alert.alert` (a no-op in react-native-web) | Themed in-page dialog (`components/web/alert-host.tsx`) |
 | `Share.share` | File download for exports, system share sheet or clipboard for links (`components/web/share-shim.ts`) |
+| Saving a post picture to a folder the owner picks (`lib/save-picture.ts`) | File download, plus the system share sheet where the browser can share files (`lib/save-picture.web.ts`) |
 | `router.back()` with an empty history (after a refresh) | Falls back to the dashboard (`components/web/router-back-shim.ts`) |
 | reCAPTCHA WebView for SMS sign-in codes | Firebase's own invisible reCAPTCHA (`components/auth/recaptcha-verifier-sheet.web.tsx`) |
 | Firebase Auth AsyncStorage persistence | IndexedDB persistence (`lib/firebase-web-auth.web.ts`) |

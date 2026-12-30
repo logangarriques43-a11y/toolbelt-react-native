@@ -17,6 +17,18 @@ import type {
   SocialPost,
   TrialReport,
 } from '@/lib/marketing';
+import type {
+  Ad,
+  AdDrafts,
+  AdQuote,
+  AdStats,
+  AdsOverview,
+  Competitor,
+  Competitors,
+  MetaAdInput,
+  PictureShape,
+  Strategy,
+} from '@/lib/marketing-ads';
 import type { CardSheetSecrets } from '@/lib/card-sheet-types';
 
 export const getMarketingStatus = () => api.get<{ enabled: boolean }>('/marketing/status');
@@ -79,6 +91,29 @@ export const approvePlanWeek = (weekStart: string) => api.post<MarketingPlan>('/
 export const editPlanItem = (id: string, words: Partial<Record<PlanField, string>>) => api.put<MarketingPlan>(item(id), words);
 export const getPostWords = (id: string) => api.post<{ text: string; url: string | null }>(`${item(id)}/share`);
 export const markPlanItemPosted = (id: string) => api.post<MarketingPlan>(`${item(id)}/posted`);
+/** The post's picture in another shape, as a JPEG data URL. 12 a minute. */
+export const getPostPicture = (id: string, shape: PictureShape) => api.get<{ image: string }>(`${item(id)}/picture`, { shape });
+
+// The one-page plan
+export const getStrategy = () => api.get<Strategy>('/marketing/strategy');
+/** `serviceId` null lets ToolBelt pick the service. */
+export const saveStrategy = (goal: string, serviceId: string | null) => api.put<Strategy>('/marketing/strategy', { goal, serviceId });
+
+// Paid ads. The paths say "boosts"; the app says "ads".
+export const getAds = () => api.get<AdsOverview>('/marketing/boosts');
+export const getAdStats = () => api.get<{ stats: Record<string, AdStats> }>('/marketing/boosts/stats');
+/** Only works out the cost. Nothing is started or charged. */
+export const quoteAd = (dailyBudgetCents: number, days: number) =>
+  api.post<AdQuote>('/marketing/boosts/quote', { dailyBudgetCents, days });
+export const startMetaAd = (input: MetaAdInput) => api.post<Ad>('/marketing/boosts', input);
+export const stopAd = (id: string) => api.post<Ad>(`/marketing/boosts/${encodeURIComponent(id)}/stop`);
+export const getAdDrafts = () => api.get<AdDrafts>('/marketing/drafts');
+export const writeAdDrafts = () => api.post('/marketing/drafts', {});
+
+// Competitors
+export const getCompetitors = () => api.get<Competitors>('/marketing/competitors');
+export const addCompetitor = (name: string, url: string) => api.post<Competitor>('/marketing/competitors', { name, url });
+export const removeCompetitor = (id: string) => api.del(`/marketing/competitors/${encodeURIComponent(id)}`);
 
 // Results and posts
 export interface MarketingResults {

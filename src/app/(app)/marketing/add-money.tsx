@@ -16,7 +16,7 @@ import { ApiError } from '@/lib/api-client';
 import { presentCardSheet } from '@/lib/card-sheet';
 import { centsMoney, shortCentsMoney } from '@/lib/compact-money';
 import { uuid } from '@/lib/id';
-import { amountProblem, fundingSplit, parseDollars, platformName, refillLimitProblem, startingRefill, type MarketingOverview } from '@/lib/marketing';
+import { amountProblem, centsParam, fundingSplit, parseDollars, platformName, refillLimitProblem, startingRefill, type MarketingOverview } from '@/lib/marketing';
 
 const CONFIRM_TRIES = 5;
 const CONFIRM_WAIT_MS = 2000;
@@ -25,7 +25,7 @@ export default function AddMoney() {
   const { isOwner } = useMarketingRole();
   const overview = useMarketingOverview();
   // Some ways to pay leave the page and come back with Stripe's payment id.
-  const back = useLocalSearchParams<{ payment_intent?: string; redirect_status?: string }>();
+  const back = useLocalSearchParams<{ payment_intent?: string; redirect_status?: string; amount?: string }>();
   const [paid, setPaid] = useState<string | null>(null);
   const paymentId = paid ?? (back.redirect_status !== 'failed' && typeof back.payment_intent === 'string' ? back.payment_intent : null);
 
@@ -39,7 +39,7 @@ export default function AddMoney() {
         <Loaded query={overview}>
           {(o) =>
             o.funding.open ? (
-              <AmountForm overview={o} onPaid={setPaid} />
+              <AmountForm overview={o} startCents={centsParam(back.amount)} onPaid={setPaid} />
             ) : (
               <Notice
                 icon="clock"
@@ -54,11 +54,18 @@ export default function AddMoney() {
   );
 }
 
-function AmountForm({ overview, onPaid }: { overview: MarketingOverview; onPaid: (paymentId: string) => void }) {
+function AmountForm({ overview, startCents, onPaid }: {
+  overview: MarketingOverview;
+  /** The amount another screen worked out, like what an ad still needs. */
+  startCents: number | null;
+  onPaid: (paymentId: string) => void;
+}) {
   const { funding, terms, account } = overview;
   const { run, busy, error, setError } = useMarketingAction();
-  const [amount, setAmount] = useState<number | null>(funding.choices[0]?.totalCents ?? funding.minCents);
-  const [custom, setCustom] = useState<string | null>(null);
+  const [amount, setAmount] = useState<number | null>(startCents ?? funding.choices[0]?.totalCents ?? funding.minCents);
+  const [custom, setCustom] = useState<string | null>(
+    startCents === null || funding.choices.some((c) => c.totalCents === startCents) ? null : (startCents / 100).toFixed(2),
+  );
   const [before] = useState(() => startingRefill(overview));
   const [refill, setRefill] = useState(before.enabled);
   // Without a limit from before or typed here, it follows the amount: one refill a month.
@@ -145,7 +152,7 @@ function AmountForm({ overview, onPaid }: { overview: MarketingOverview; onPaid:
 
       {total !== null ? (
         <Card title="Where it goes">
-          <SplitTable totalCents={total} />
+          <SplitTable split={fundingSplit(total)} />
           {choice?.adPlan?.now.length ? (
             <Body small>
               {`Ads start on ${choice.adPlan.now.map((n) => `${platformName(n.platform)} at about ${centsMoney(n.dailyCents)} a day`).join(' and ')}. After ${choice.adPlan.turnDays} days we look at what brought bookings.`}

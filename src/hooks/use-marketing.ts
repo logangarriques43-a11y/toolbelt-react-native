@@ -8,6 +8,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import {
+  getAdDrafts,
+  getAds,
+  getAdStats,
+  getCompetitors,
   getMarketingOverview,
   getMarketingPlan,
   getMarketingResults,
@@ -15,13 +19,17 @@ import {
   getMarketingSetup,
   getMarketingStatus,
   getMarketingStyle,
+  getPostPicture,
   getSocialPosts,
+  getStrategy,
   getTrialReport,
+  quoteAd,
 } from '@/api/marketing';
 import { usePermissions } from '@/context/permissions-store';
 import { useSession } from '@/context/session';
 import { SIGNED_LINK_QUERY } from '@/hooks/use-tattoo';
 import { ApiError, errorMessage } from '@/lib/api-client';
+import type { PictureShape } from '@/lib/marketing-ads';
 
 function useMarketingQuery<T>(name: string, queryFn: () => Promise<T>, enabled = true) {
   const { uid } = useSession();
@@ -36,6 +44,34 @@ export const useMarketingSettings = () => useMarketingQuery('settings', getMarke
 export const useMarketingResults = (enabled: boolean) => useMarketingQuery('results', getMarketingResults, enabled);
 export const useTrialReport = () => useMarketingQuery('report', getTrialReport);
 export const useSocialPosts = (enabled = true) => useMarketingQuery('posts', getSocialPosts, enabled);
+export const useStrategy = () => useMarketingQuery('strategy', getStrategy);
+export const useCompetitors = () => useMarketingQuery('competitors', getCompetitors);
+export const useAds = () => useMarketingQuery('ads', getAds);
+export const useAdDrafts = () => useMarketingQuery('ad-drafts', getAdDrafts);
+
+/** The cost of an ad and what's missing from the balance. Waits until both are known. */
+export const useAdQuote = (dailyBudgetCents: number | null, days: number | null) =>
+  useMarketingQuery(`ad-quote-${dailyBudgetCents}-${days}`, () => quoteAd(dailyBudgetCents ?? 0, days ?? 0), dailyBudgetCents !== null && days !== null);
+
+const FEW_MINUTES = 5 * 60_000;
+
+/** The numbers come from Facebook and Google and the server limits how often, so a change elsewhere doesn't reload them. */
+export function useAdStats(enabled: boolean) {
+  const { uid } = useSession();
+  return useQuery({ queryKey: ['marketing-ad-stats', uid], queryFn: getAdStats, enabled: !!uid && enabled, staleTime: FEW_MINUTES });
+}
+
+/** A post's picture in one shape. Drawn on the server at 12 a minute, so it's kept while someone switches shapes. */
+export function usePostPicture(id: string, headline: string, shape: PictureShape) {
+  const { uid } = useSession();
+  return useQuery({
+    queryKey: ['marketing-picture', uid, id, headline, shape],
+    queryFn: () => getPostPicture(id, shape),
+    enabled: !!uid,
+    staleTime: FEW_MINUTES,
+    gcTime: FEW_MINUTES,
+  });
+}
 
 /** The plan holds picture links that run out after 15 minutes. */
 export function useMarketingPlan(enabled = true) {
@@ -52,7 +88,11 @@ export function useMarketingRole() {
 export function useRefreshMarketing() {
   const qc = useQueryClient();
   const { uid } = useSession();
-  return () => qc.invalidateQueries({ queryKey: ['marketing', uid] });
+  return () => {
+    // New colors or words make new pictures: draw them again the next time they're opened.
+    void qc.invalidateQueries({ queryKey: ['marketing-picture', uid], refetchType: 'none' });
+    return qc.invalidateQueries({ queryKey: ['marketing', uid] });
+  };
 }
 
 /** What to tell someone about a failed call. Empty for two-step sign-in: the app layout already shows an alert. */
