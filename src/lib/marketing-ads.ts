@@ -80,6 +80,8 @@ export interface Strategy {
   chosen: boolean;
   goals: { id: string; title: string; detail: string }[];
   serviceId: string | null;
+  /** False when ToolBelt picked the service. */
+  serviceChosen: boolean;
   services: { id: string; name: string }[];
   sections: { id: string; title: string; lines: string[] }[];
 }
@@ -233,9 +235,8 @@ export function adReviewLine(platform: string, review: string): string | null {
 // MARK: - Your plan
 
 /** `goal` null: nobody has picked yet, so the server's default isn't shown as a choice. */
-export function startingChoice(s: Pick<Strategy, 'goal' | 'chosen' | 'serviceId'>): { goal: string | null; serviceId: string | null } {
-  // Before a goal is saved the service is always ToolBelt's own pick.
-  return s.chosen ? { goal: s.goal, serviceId: s.serviceId } : { goal: null, serviceId: null };
+export function startingChoice(s: Pick<Strategy, 'goal' | 'chosen' | 'serviceId' | 'serviceChosen'>): { goal: string | null; serviceId: string | null } {
+  return { goal: s.chosen ? s.goal : null, serviceId: s.serviceChosen ? s.serviceId : null };
 }
 
 // MARK: - Competitors

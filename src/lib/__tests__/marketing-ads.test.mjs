@@ -119,8 +119,9 @@ test('an ad’s status in words', () => {
 });
 
 test('the default goal isn’t shown as the owner’s choice', () => {
-  assert.deepEqual(startingChoice({ goal: 'new_clients', chosen: false, serviceId: 's1' }), { goal: null, serviceId: null });
-  assert.deepEqual(startingChoice({ goal: 'bring_back', chosen: true, serviceId: 's1' }), { goal: 'bring_back', serviceId: 's1' });
+  assert.deepEqual(startingChoice({ goal: 'new_clients', chosen: false, serviceId: 's1', serviceChosen: false }), { goal: null, serviceId: null });
+  assert.deepEqual(startingChoice({ goal: 'bring_back', chosen: true, serviceId: 's1', serviceChosen: true }), { goal: 'bring_back', serviceId: 's1' });
+  assert.deepEqual(startingChoice({ goal: 'bring_back', chosen: true, serviceId: 's1', serviceChosen: false }), { goal: 'bring_back', serviceId: null });
 });
 
 test('a competitor needs a name and something like a website', () => {
