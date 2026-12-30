@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  accountGain,
+  accountRows,
   amountProblem,
+  bookingsLine,
   canManageRefill,
   clampDiscount,
+  compactCount,
   connectOutcome,
   count,
   daysLeft,
@@ -13,19 +17,23 @@ import {
   friendlyDay,
   friendlyTime,
   fundingSplit,
+  insightStats,
   isLoginUrl,
   missingSenderDetail,
+  nextThing,
+  nextUp,
   parseDollars,
   pausedCopy,
   planItemLine,
   planItemState,
-  planSummary,
+  postName,
+  postNumbers,
   previewWords,
-  problemRows,
   refillLimitProblem,
-  setupFinished,
-  setupRows,
   startingRefill,
+  statusLine,
+  tiktokToFinish,
+  timesUsualLine,
 } from '../marketing.ts';
 
 const FUNDING = { minCents: 10000, maxCents: 500000 };
@@ -102,32 +110,84 @@ test('days left count the last part-day and stop at 0', () => {
   assert.equal(daysLeft(null, now), 0);
 });
 
-const STEPS = ['start', 'style', 'connect', 'business', 'reviews'].map((id) => ({ id, title: id, done: id !== 'connect' }));
-const trial = { state: 'trial', reason: null };
+const problem = (code, action = code) => ({ code, action, title: code, detail: '' });
+const next = (extra, who = { isOwner: true, goalChosen: true }) => nextThing({ problems: [], steps: [], funding: { open: false }, ...extra }, who);
 
-test('setup isn’t held up by accounts nobody can connect yet', () => {
-  const waiting = setupRows({ steps: STEPS, problems: [], access: trial });
-  assert.equal(waiting.find((r) => r.id === 'connect').waiting, true);
-  assert.equal(setupFinished(waiting), true);
-  const open = setupRows({ steps: STEPS, problems: [{ code: 'no_accounts' }], access: trial });
-  assert.equal(setupFinished(open), false);
+test('one next step at a time: stuck things first, then the goal, then setup', () => {
+  const problems = [problem('review_link'), problem('failed_posts', 'posts')];
+  assert.deepEqual([next({ problems }).route, next({ problems }).urgent], ['/marketing/posts', true]);
+  assert.equal(next({ problems: [problem('review_link')] }, { isOwner: true, goalChosen: false }).route, '/marketing/strategy');
+  assert.equal(next({ problems: [problem('review_link')] }).route, '/marketing/reviews');
+  assert.equal(next({ steps: [{ id: 'style', done: false }] }).route, '/marketing/style');
+  assert.equal(next({ steps: [{ id: 'style', done: true }] }), null);
 });
 
-test('a setup step this version doesn’t know is left out', () => {
-  const rows = setupRows({ steps: [...STEPS, { id: 'constructor', title: '?', done: false }], problems: [], access: trial });
-  assert.equal(rows.length, 5);
+test('the next step leaves out accounts, money that can’t be added, and anything unknown', () => {
+  const unusable = [problem('no_accounts', 'connect'), problem('reconnect_youtube', 'connect'), problem('new_thing', 'something_new'), problem('constructor')];
+  assert.equal(next({ problems: unusable }), null);
+  const money = { problems: [problem('refill_failed', 'add_money')] };
+  assert.equal(next(money), null);
+  assert.equal(next({ ...money, funding: { open: true } }).route, '/marketing/add-money');
+  assert.equal(next({ ...money, funding: { open: true } }, { isOwner: false, goalChosen: true }), null);
 });
 
-test('problems aren’t repeated from the setup list, and each has one button', () => {
-  const problems = [
-    { code: 'no_accounts', action: 'connect' },
-    { code: 'reconnect_youtube', action: 'connect' },
-    { code: 'review_link', action: 'review_link' },
-    { code: 'new_thing', action: 'something_new' },
+const channel = (platform, extra = {}) => ({ platform, kind: 'social', available: true, connected: false, status: 'not_connected', accountName: null, ...extra });
+
+test('accounts: sign-ins that ran out first, then connected, then open; closed ones only by name', () => {
+  const channels = [
+    channel('instagram'),
+    channel('youtube', { connected: true, status: 'connected', accountName: 'Mia' }),
+    channel('tiktok_posts', { connected: true, status: 'needs_reconnect', available: false }),
+    channel('google', { available: false }),
   ];
-  const rows = problemRows(problems, ['connect']);
-  assert.deepEqual(rows.map((r) => r.code), ['reconnect_youtube', 'review_link', 'new_thing']);
-  assert.deepEqual(rows.map((r) => r.button?.route ?? null), ['/marketing/connect', '/marketing/reviews', null]);
+  const { rows, later } = accountRows(channels, [{ platform: 'youtube', accountName: 'Mia', followers: 1, newFollowers: null, failed: false }]);
+  assert.deepEqual(rows.map((r) => [r.platform, r.state]), [['tiktok_posts', 'expired'], ['youtube', 'connected'], ['instagram', 'open']]);
+  assert.equal(rows[1].line, 'Mia · 1 follower');
+  assert.deepEqual(later, ['Google']);
+  // The numbers didn't load: still say it's connected.
+  assert.equal(accountRows([channel('meta', { connected: true, status: 'connected' })], []).rows[0].line, 'Connected');
+});
+
+test('big counts are short and never rounded up', () => {
+  assert.deepEqual([0, 999, 1000, 1290, 18_400, 999_949, 1_000_000, 2_350_000].map(compactCount), ['0', '999', '1K', '1.2K', '18.4K', '999.9K', '1M', '2.3M']);
+});
+
+test('numbers a platform doesn’t share are left out, never shown as 0', () => {
+  const totals = { followers: 1240, newFollowers: 18, views: null, likes: 0, comments: 5, posts: 3 };
+  assert.deepEqual(insightStats(totals).map((s) => [s.label, s.value]), [['followers', '1.2K'], ['recent likes', '0'], ['recent comments', '5']]);
+  assert.equal(insightStats(totals)[0].detail, '+18 this week');
+  assert.equal(accountGain({ newFollowers: -4 }), null);
+  assert.equal(postNumbers({ views: null, likes: 1, comments: 2 }), '1 like · 2 comments');
+  assert.equal(postNumbers({ views: null, likes: null, comments: null }), 'No numbers yet');
+});
+
+test('a post without words is named by its day, and only good news gets a line', () => {
+  assert.equal(postName({ title: null, kind: 'video', postedAt: new Date(2027, 0, 5).toISOString() }), 'Video from Jan 5');
+  assert.equal(postName({ title: null, kind: 'image', postedAt: null }), 'Photo');
+  assert.equal(timesUsualLine({ timesUsual: 3.1 }), '3.1 times your average post');
+  assert.equal(timesUsualLine({ timesUsual: 0.4 }), null);
+  assert.equal(bookingsLine(0, null), null);
+  assert.equal(bookingsLine(1, '$45'), '1 booking this week from your ToolBelt links, worth $45');
+});
+
+test('a video waiting in TikTok is mentioned for a day', () => {
+  const now = new Date('2027-01-05T12:00:00Z');
+  const post = (hours, finishInApp) => ({ id: String(hours), publishAt: new Date(now - hours * 3_600_000).toISOString(), targets: [{ platform: 'tiktok_posts', finishInApp }] });
+  assert.equal(tiktokToFinish([post(30, true), post(2, false)], now), null);
+  assert.equal(tiktokToFinish([post(30, true), post(5, true)], now).id, '5');
+});
+
+test('next up is the first thing waiting for an answer, then what’s approved', () => {
+  const at = (id, status, day) => ({ id, status, autoApproveAt: `2027-01-0${day}T00:00:00Z`, postOn: null });
+  assert.equal(nextUp([at('a', 'approved', 1), at('b', 'draft', 4), at('c', 'draft', 3)]).id, 'c');
+  assert.equal(nextUp([at('a', 'approved', 1), at('s', 'sent', 1)]).id, 'a');
+  assert.equal(nextUp([at('s', 'sent', 1), at('r', 'rejected', 1)]), null);
+});
+
+test('the settings row says trial, money or paused', () => {
+  const now = new Date('2027-01-01T12:00:00Z');
+  const say = (state) => statusLine({ access: { state, trialEndsAt: '2027-01-10T12:00:00Z' } }, '$76.80', now);
+  assert.deepEqual(['trial', 'active', 'paused', 'pilot'].map(say), ['Free trial, 9 days left', '$76.80 left', 'Paused', 'On']);
 });
 
 test('a pause says why, and never offers to take money before ads are open', () => {
@@ -169,16 +229,6 @@ test('a draft says truthfully whether it goes ahead by itself', () => {
   assert.equal(line(item({ type: 'winback', runsByItself: false })), 'Waiting for an OK.');
   assert.match(line(item({ needsOwner: true })), /24 hours after we tell you/); // a small discount they allow
   assert.match(line(item({ needsOwner: true, runsByItself: false })), /never goes out without it/);
-});
-
-test('the home line about the plan', () => {
-  const now = new Date(2027, 0, 5, 22, 0);
-  assert.match(planSummary([], RULES, now), /being written/);
-  assert.match(planSummary([item()], { ...RULES, working: false }, now), /on hold/);
-  assert.match(planSummary([item({ status: 'sent' })], RULES, now), /Nothing needs you/);
-  assert.match(planSummary([item(), item({ autoApproveAt: new Date(2027, 0, 6, 9).toISOString() })], RULES, now), /2 things to look at\. The first goes ahead by itself tomorrow/);
-  assert.match(planSummary([item()], RULES, now), /We tell you a day before/);
-  assert.match(planSummary([item({ runsByItself: false })], { ...RULES, autopilot: false }, now), /until it’s approved/);
 });
 
 test('approved posts can be stopped or shared, sent ones left alone', () => {
@@ -224,6 +274,7 @@ test('the sign-in return link only ever picks our own words', () => {
 test('only the platforms’ own sign-in pages are opened', () => {
   assert.equal(isLoginUrl('https://accounts.google.com/o/oauth2/v2/auth?x=1'), true);
   assert.equal(isLoginUrl('https://www.facebook.com/v21.0/dialog/oauth?x=1'), true);
+  assert.equal(isLoginUrl('https://www.tiktok.com/v2/auth/authorize/?x=1'), true);
   for (const bad of ['http://accounts.google.com/', 'https://accounts.google.com.evil.test/', 'https://accounts.google.com@evil.test/', 'javascript:alert(1)', undefined]) {
     assert.equal(isLoginUrl(bad), false);
   }

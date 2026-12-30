@@ -38,6 +38,7 @@ export default function MarketingPosts() {
                 {p.targets.map((t) =>
                   t.error ? <Body key={t.platform} small>{`${platformName(t.platform)}: ${t.error}`}</Body> : null,
                 )}
+                {p.targets.some((t) => t.finishInApp) ? <Body small>TikTok has your video. Open TikTok, tap Inbox, and post it from there.</Body> : null}
                 {p.targets.map((t) =>
                   t.url?.startsWith('https://') ? (
                     <ThemedButton key={t.platform} title={`See it on ${platformName(t.platform)}`} kind="quiet" onPress={() => openPage(t.url!)} />

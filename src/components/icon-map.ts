@@ -115,6 +115,7 @@ export const ICON_MAP: Record<string, [IconFamily, string]> = {
   'function': ['mci', 'function-variant'],
   'g.circle.fill': ['mci', 'google'], // ~approx (Google)
   'gear': ['mci', 'cog-outline'],
+  'flag.fill': ['mci', 'flag'],
   'gearshape.fill': ['mci', 'cog'],
   'gift.fill': ['mci', 'gift'],
   'giftcard.fill': ['mci', 'wallet-giftcard'],
@@ -164,6 +165,7 @@ export const ICON_MAP: Record<string, [IconFamily, string]> = {
   'pencil': ['mci', 'pencil'],
   'percent': ['mci', 'percent'],
   'person.2': ['mci', 'account-multiple-outline'],
+  'play.fill': ['mci', 'play'],
   'person.2.badge.gearshape.fill': ['mci', 'account-cog'],
   'person.2.fill': ['mci', 'account-multiple'],
   'person.2.slash': ['mci', 'account-multiple-remove'], // ~approx

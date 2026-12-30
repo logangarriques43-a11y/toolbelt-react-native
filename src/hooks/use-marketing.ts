@@ -12,6 +12,7 @@ import {
   getAds,
   getAdStats,
   getCompetitors,
+  getInsights,
   getMarketingOverview,
   getMarketingPlan,
   getMarketingResults,
@@ -54,6 +55,12 @@ export const useAdQuote = (dailyBudgetCents: number | null, days: number | null)
   useMarketingQuery(`ad-quote-${dailyBudgetCents}-${days}`, () => quoteAd(dailyBudgetCents ?? 0, days ?? 0), dailyBudgetCents !== null && days !== null);
 
 const FEW_MINUTES = 5 * 60_000;
+
+/** Followers and best posts. The server keeps them for half an hour, but connecting an account reloads them at once. */
+export function useMarketingInsights() {
+  const { uid } = useSession();
+  return useQuery({ queryKey: ['marketing', uid, 'insights'], queryFn: getInsights, enabled: !!uid, staleTime: FEW_MINUTES });
+}
 
 /** The numbers come from Facebook and Google and the server limits how often, so a change elsewhere doesn't reload them. */
 export function useAdStats(enabled: boolean) {

@@ -16,6 +16,7 @@ import type {
   SenderDetails,
   SocialPost,
   TrialReport,
+  Insights,
 } from '@/lib/marketing';
 import type {
   Ad,
@@ -122,6 +123,8 @@ export interface MarketingResults {
   totals: { visits: number; bookings: number; bookedValueCents: number; spendCents: number };
 }
 export const getMarketingResults = () => api.get<MarketingResults>('/marketing/results');
+
+export const getInsights = () => api.get<Insights>('/marketing/social/insights');
 
 const post = (id: string) => `/marketing/social/posts/${encodeURIComponent(id)}`;
 export const getSocialPosts = () => api.get<{ posts: SocialPost[] }>('/marketing/social/posts');
