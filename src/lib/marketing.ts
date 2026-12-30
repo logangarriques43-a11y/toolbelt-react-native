@@ -178,7 +178,50 @@ export interface SocialPost {
   title: string | null;
   publishAt: string;
   canRetry: boolean;
-  targets: { platform: string; status: string; accountName: string | null; url: string | null; error: string | null }[];
+  targets: { platform: string; status: string; accountName: string | null; url: string | null; error: string | null; finishInApp?: boolean }[];
+}
+
+/** One post on a connected account, whether or not ToolBelt made it. */
+export interface InsightPost {
+  id: string;
+  platform: string;
+  kind: string;
+  title: string | null;
+  imageUrl: string | null;
+  url: string | null;
+  postedAt: string | null;
+  /** Null where the platform doesn't share them (Instagram, Facebook). */
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  /** 3.1 = 3.1 times that account's average. Null until there's enough to compare. */
+  timesUsual: number | null;
+}
+
+export interface InsightAccount {
+  platform: string;
+  accountName: string | null;
+  followers: number | null;
+  /** Gained since about a week ago. Null until there's a reading that old. */
+  newFollowers: number | null;
+  failed: boolean;
+}
+
+export interface InsightTotals {
+  followers: number | null;
+  newFollowers: number | null;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  posts: number;
+}
+
+export interface Insights {
+  accounts: InsightAccount[];
+  totals: InsightTotals;
+  /** Best first. */
+  posts: InsightPost[];
+  tip: string | null;
 }
 
 // MARK: - Money
@@ -248,33 +291,6 @@ export function daysLeft(iso: string | null, now: Date): number {
   return ms > 0 ? Math.ceil(ms / 86_400_000) : 0;
 }
 
-const STEP_ROUTES = {
-  start: '/marketing',
-  style: '/marketing/style',
-  connect: '/marketing/connect',
-  business: '/marketing/business',
-  reviews: '/marketing/reviews',
-} as const;
-
-/** Setup steps the app has a screen for. A step it doesn't know is left out. */
-export function setupRows(o: Pick<MarketingOverview, 'steps' | 'problems' | 'access'>) {
-  // The backend reports `no_accounts` only when there is something to connect.
-  // Without it, an undone "connect" step has nothing to do yet.
-  const nothingToConnect = o.access.state !== 'not_started' && !o.problems.some((p) => p.code === 'no_accounts');
-  return o.steps
-    .filter((s) => Object.hasOwn(STEP_ROUTES, s.id))
-    .map((s) => ({
-      ...s,
-      id: s.id as StepId,
-      route: STEP_ROUTES[s.id as StepId],
-      waiting: s.id === 'connect' && !s.done && nothingToConnect,
-    }));
-}
-
-export function setupFinished(rows: { done: boolean; waiting: boolean }[]): boolean {
-  return rows.every((r) => r.done || r.waiting);
-}
-
 const PROBLEM_ACTIONS = {
   connect: { label: 'Open accounts', route: '/marketing/connect' },
   email_details: { label: 'Check details', route: '/marketing/business' },
@@ -284,17 +300,12 @@ const PROBLEM_ACTIONS = {
   review_link: { label: 'Add the link', route: '/marketing/reviews' },
 } as const;
 
-/** Problems already listed as a setup step would say the same thing twice. */
-const SAME_AS_STEP: Record<string, StepId> = { no_accounts: 'connect', email_details: 'business', review_link: 'reviews' };
-
 /** Problems to show, each with its button (null for one this version doesn't know). */
-export function problemRows(problems: MarketingProblem[], undoneSteps: string[]) {
-  return problems
-    .filter((p) => !undoneSteps.includes(SAME_AS_STEP[p.code] ?? ''))
-    .map((p) => ({
-      ...p,
-      button: Object.hasOwn(PROBLEM_ACTIONS, p.action) ? PROBLEM_ACTIONS[p.action as keyof typeof PROBLEM_ACTIONS] : null,
-    }));
+export function problemRows(problems: MarketingProblem[]) {
+  return problems.map((p) => ({
+    ...p,
+    button: Object.hasOwn(PROBLEM_ACTIONS, p.action) ? PROBLEM_ACTIONS[p.action as keyof typeof PROBLEM_ACTIONS] : null,
+  }));
 }
 
 export interface PausedCopy {
@@ -319,6 +330,40 @@ export function pausedCopy(reason: PausedReason | null, fundingOpen: boolean): P
     : { ...why, body: `${why.body} Ads are coming. We’ll tell you when you can add money.`, action: null };
 }
 
+/** The one thing worth doing next, so the home screen never shows a to-do list. */
+export interface NextThing {
+  title: string;
+  detail: string;
+  button: string;
+  route: string;
+  /** Something is stuck, not just unfinished. */
+  urgent: boolean;
+}
+
+const URGENT = ['refill_failed', 'failed_posts', 'no_booking_page'];
+
+/**
+ * What to put in front of someone, most important first: what's stuck, then
+ * what makes the posts better, then the rest of setup. Signing in to accounts
+ * is left out, because the accounts card right there does it.
+ */
+export function nextThing(o: Pick<MarketingOverview, 'problems' | 'steps' | 'funding'>, who: { isOwner: boolean; goalChosen: boolean }): NextThing | null {
+  const rows = problemRows(o.problems).filter(
+    (p) => p.button && p.button.route !== '/marketing/connect' && (p.action !== 'add_money' || (o.funding.open && who.isOwner)),
+  );
+  const show = (p: (typeof rows)[number], urgent: boolean): NextThing => ({ title: p.title, detail: p.detail, button: p.button!.label, route: p.button!.route, urgent });
+  const stuck = rows.find((p) => URGENT.includes(p.code));
+  if (stuck) return show(stuck, true);
+  if (!who.goalChosen) {
+    return { title: 'What do you want most?', detail: 'Your posts and ads work toward it. You can change it any time.', button: 'Pick a goal', route: '/marketing/strategy', urgent: false };
+  }
+  if (rows.length) return show(rows[0], false);
+  if (o.steps.some((s) => s.id === 'style' && !s.done)) {
+    return { title: 'See how your posts will look', detail: 'We picked colors and lettering for you. Change them if you like.', button: 'Take a look', route: '/marketing/style', urgent: false };
+  }
+  return null;
+}
+
 // MARK: - Weekly plan
 
 /**
@@ -327,6 +372,27 @@ export function pausedCopy(reason: PausedReason | null, fundingOpen: boolean): P
  * - asks: waits for anyone who manages Marketing
  * - needs_owner: waits for the owner
  */
+/** What goes out next: something waiting for an answer, or already approved. */
+export function nextUp(items: PlanItem[]): PlanItem | null {
+  const when = (i: PlanItem) => Date.parse(i.autoApproveAt ?? i.postOn ?? '') || Infinity;
+  const open = items.filter((i) => i.status === 'draft' || i.status === 'approved');
+  return open.sort((a, b) => Number(a.status === 'approved') - Number(b.status === 'approved') || when(a) - when(b))[0] ?? null;
+}
+
+const TIKTOK_REMINDER_MS = 24 * 60 * 60_000;
+
+/** A video TikTok is holding for the owner. We can't see whether they posted it, so the reminder stops after a day. */
+export function tiktokToFinish(posts: SocialPost[], now: Date): SocialPost | null {
+  return posts.find((p) => p.targets.some((t) => t.finishInApp) && now.getTime() - Date.parse(p.publishAt) < TIKTOK_REMINDER_MS) ?? null;
+}
+
+/** Trial or money, in one short line. `balance`: what's left, as people read it. */
+export function statusLine({ access }: Pick<MarketingOverview, 'access'>, balance: string, now: Date): string {
+  if (access.state === 'trial') return `Free trial, ${count(daysLeft(access.trialEndsAt, now), 'day')} left`;
+  if (access.state === 'active') return `${balance} left`;
+  return access.state === 'paused' ? 'Paused' : 'On';
+}
+
 export type PlanLabel =
   | 'scheduled' | 'untold' | 'asks' | 'needs_owner'
   | 'approved' | 'stopped' | 'sending' | 'sent';
@@ -402,23 +468,6 @@ export function planItemLine(item: PlanItem, label: PlanLabel, isOwner: boolean,
   }
 }
 
-/** The home screen's one line about the plan. */
-export function planSummary(items: PlanItem[], rules: PlanRules, now: Date): string {
-  if (!rules.working) return 'Nothing goes out while Marketing is on hold.';
-  if (!items.length) return 'Your first week is being written. Check back in a few minutes.';
-  const drafts = items.filter((i) => i.status === 'draft');
-  if (!drafts.length) return 'Everything is decided. Nothing needs you.';
-  const look = `${count(drafts.length, 'thing')} to look at.`;
-  const labels = drafts.map((i) => draftLabel(i));
-  const next = drafts.flatMap((i, n) => (labels[n] === 'scheduled' && i.autoApproveAt ? [i.autoApproveAt] : [])).sort()[0];
-  if (next) {
-    return Date.parse(next) > now.getTime()
-      ? `${look} The first goes ahead by itself ${friendlyTime(next, now)}.`
-      : `${look} The first goes ahead by itself in the next few minutes.`;
-  }
-  return labels.includes('untold') ? `${look} We tell you a day before anything goes ahead by itself.` : `${look} Nothing goes out until it’s approved.`;
-}
-
 const PLAN_LIMITS = { subject: 150, headline: 60, body: 1500 } as const;
 export type PlanField = keyof typeof PLAN_LIMITS;
 
@@ -466,6 +515,7 @@ const PLATFORMS: Record<string, { name: string; use: string }> = {
   instagram: { name: 'Instagram', use: 'Photos and videos' },
   youtube: { name: 'YouTube', use: 'Videos' },
   google: { name: 'Google', use: 'Your Business Profile, and ads' },
+  tiktok_posts: { name: 'TikTok', use: 'Videos' },
   tiktok: { name: 'TikTok', use: 'Ads' },
 };
 
@@ -477,11 +527,84 @@ export function platformUse(platform: string): string {
   return Object.hasOwn(PLATFORMS, platform) ? PLATFORMS[platform].use : '';
 }
 
+export interface AccountRow {
+  platform: string;
+  state: 'connected' | 'expired' | 'open';
+  line: string;
+}
+
+/** Accounts to list, and the names of the ones ToolBelt can't connect yet. Connected first, then the server's order. */
+export function accountRows(channels: MarketingChannel[], numbers: InsightAccount[]): { rows: AccountRow[]; later: string[] } {
+  const rows = channels
+    .filter((c) => c.available || c.connected)
+    .map((c): AccountRow => {
+      if (c.connected && c.status === 'needs_reconnect') return { platform: c.platform, state: 'expired', line: 'Your sign-in ran out' };
+      if (!c.connected) return { platform: c.platform, state: 'open', line: platformUse(c.platform) };
+      const n = numbers.find((a) => a.platform === c.platform);
+      const name = c.accountName ?? n?.accountName;
+      const followers = n && n.followers !== null ? `${compactCount(n.followers)} ${n.followers === 1 ? 'follower' : 'followers'}` : null;
+      return { platform: c.platform, state: 'connected', line: [name, followers].filter(Boolean).join(' · ') || 'Connected' };
+    });
+  const rank = { expired: 0, connected: 1, open: 2 };
+  return {
+    rows: rows.sort((a, b) => rank[a.state] - rank[b.state]),
+    later: channels.filter((c) => !c.available && !c.connected).map((c) => platformName(c.platform)),
+  };
+}
+
+// MARK: - How the accounts are doing
+
+/** 950 → "950", 1240 → "1.2K", 18400 → "18.4K", 2000000 → "2M". */
+export function compactCount(n: number): string {
+  if (n < 1000) return String(n);
+  const [size, unit] = n < 999_950 ? [1000, 'K'] : [1_000_000, 'M'];
+  return `${(Math.floor((n / size) * 10) / 10).toString()}${unit}`;
+}
+
+/** "+18 this week", or null when nothing changed or we can't say yet. Losing followers isn't shouted about. */
+export function accountGain(a: Pick<InsightAccount, 'newFollowers'>): string | null {
+  return a.newFollowers && a.newFollowers > 0 ? `+${compactCount(a.newFollowers)} this week` : null;
+}
+
+/** Up to three numbers. One no platform shares is left out instead of shown as 0. */
+export function insightStats(t: InsightTotals): { label: string; value: string; detail?: string }[] {
+  const all: [string, number | null, string?][] = [
+    ['followers', t.followers, accountGain(t) ?? undefined],
+    ['recent views', t.views],
+    ['recent likes', t.likes],
+    ['recent comments', t.comments],
+  ];
+  return all.flatMap(([label, n, detail]) => (n === null ? [] : [{ label, value: compactCount(n), detail }])).slice(0, 3);
+}
+
+export function postName(p: Pick<InsightPost, 'title' | 'kind' | 'postedAt'>): string {
+  if (p.title) return p.title;
+  const day = p.postedAt ? new Date(p.postedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
+  return `${p.kind === 'video' ? 'Video' : 'Photo'}${day ? ` from ${day}` : ''}`;
+}
+
+export function postNumbers(p: Pick<InsightPost, 'views' | 'likes' | 'comments'>): string {
+  const parts: [number | null, string][] = [[p.views, 'view'], [p.likes, 'like'], [p.comments, 'comment']];
+  return parts.flatMap(([n, word]) => (n === null ? [] : [`${compactCount(n)} ${n === 1 ? word : `${word}s`}`])).join(' · ') || 'No numbers yet';
+}
+
+/** What it's all for. Null until there's one, because "0 bookings" helps nobody. */
+export function bookingsLine(bookings: number, worth: string | null): string | null {
+  if (!bookings) return null;
+  return `${count(bookings, 'booking')} this week from your ToolBelt links${worth ? `, worth ${worth}` : ''}`;
+}
+
+/** Only good news is worth a line. */
+export function timesUsualLine(p: Pick<InsightPost, 'timesUsual'>): string | null {
+  return p.timesUsual !== null && p.timesUsual >= 1.2 ? `${p.timesUsual} times your average post` : null;
+}
+
 /** Where each platform's sign-in page lives. We never send anyone anywhere else. */
 const LOGIN_PAGES = [
   'https://www.facebook.com/',
   'https://www.instagram.com/',
   'https://accounts.google.com/',
+  'https://www.tiktok.com/',
   'https://business-api.tiktok.com/',
 ];
 

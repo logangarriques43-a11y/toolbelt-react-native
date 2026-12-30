@@ -1,12 +1,12 @@
 /** Marketing before it's started: what it does, and the free trial. */
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { createTrialSetup, startMarketingTrial } from '@/api/marketing';
-import { ActionError, Body, Card, TermsCheck } from '@/components/marketing/ui';
+import { ActionError, Body, Card, TermsLine } from '@/components/marketing/ui';
 import { Icon, type SFSymbol } from '@/components/icon';
-import { ThemedButton, ThemedIconTile } from '@/components/themed';
+import { ThemedButton } from '@/components/themed';
 import { useMarketingAction, useMarketingRole } from '@/hooks/use-marketing';
 import { ApiError } from '@/lib/api-client';
 import { presentCardSheet } from '@/lib/card-sheet';
@@ -24,18 +24,13 @@ const WHAT_IT_DOES: { icon: SFSymbol; text: string }[] = [
 export function TrialStart({ overview }: { overview: MarketingOverview }) {
   const theme = useAppTheme();
   const { isOwner } = useMarketingRole();
-  const { run, busy, error, setError } = useMarketingAction();
-  const [agreed, setAgreed] = useState(false);
+  const { run, busy, error } = useMarketingAction();
   const attempt = useRef(uuid());
   // A card saved for a start that didn't get through, so trying again doesn't ask for it twice.
   const savedCard = useRef<string | null>(null);
   const { terms, trial } = overview;
 
   const start = () => {
-    if (!terms.accepted && !agreed) {
-      setError('Tick the box to agree to the Marketing terms first.');
-      return;
-    }
     void run('start', async () => {
       if (!savedCard.current) {
         if (!(await ensureVerifiedEmail())) return;
@@ -56,9 +51,8 @@ export function TrialStart({ overview }: { overview: MarketingOverview }) {
       } catch (err) {
         // Refused (card already used, prepaid…): the next try needs another card.
         const refused = err instanceof ApiError && err.status >= 400 && err.status < 500;
-        // The terms changed: keep the card, and ask them to agree to the new ones.
-        if (refused && err.code === 'TERMS_REQUIRED') setAgreed(false);
-        else if (refused) savedCard.current = null;
+        // The terms changed: keep the card. The screen now links the new ones.
+        if (refused && err.code !== 'TERMS_REQUIRED') savedCard.current = null;
         throw err;
       }
     });
@@ -67,9 +61,8 @@ export function TrialStart({ overview }: { overview: MarketingOverview }) {
   return (
     <View style={styles.wrap}>
       <Card>
-        <ThemedIconTile name="megaphone.fill" size={52} filled />
         <Text role="heading" style={theme.display(24)}>
-          Marketing that looks after itself
+          Let ToolBelt post for you
         </Text>
         <View style={styles.lines}>
           {WHAT_IT_DOES.map((w) => (
@@ -81,20 +74,19 @@ export function TrialStart({ overview }: { overview: MarketingOverview }) {
             </View>
           ))}
         </View>
+        {!trial.available ? (
+          <Body strong>The free trial has already been used for this business.</Body>
+        ) : isOwner ? (
+          <>
+            <Body strong>No monthly price. We ask for a card so each business gets one trial, but the trial never charges it. After it, you pay only if you choose to add money.</Body>
+            <ActionError message={error} />
+            <ThemedButton title={`Start ${trial.days} days free`} loading={busy !== null} onPress={start} />
+            <TermsLine terms={terms} action={`Start ${trial.days} days free`} />
+          </>
+        ) : (
+          <Body strong>Ask the owner of the business to start it.</Body>
+        )}
       </Card>
-      {isOwner ? (
-        <Card title={`Try it free for ${trial.days} days`}>
-          <Body>Your card isn’t charged when the trial ends. Work stops, and you decide what’s next.</Body>
-          <Body small>We ask for a card so each business gets one trial. Ads aren’t part of the trial.</Body>
-          <TermsCheck terms={terms} agreed={agreed} onChange={setAgreed} />
-          <ActionError message={error} />
-          <ThemedButton title={`Start ${trial.days}-day free trial`} loading={busy !== null} onPress={start} />
-        </Card>
-      ) : (
-        <Card title="Ask the owner">
-          <Body>Only the owner of the business can start Marketing.</Body>
-        </Card>
-      )}
     </View>
   );
 }

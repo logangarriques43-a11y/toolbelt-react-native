@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedIconTile } from '@/components/themed';
 import { Body } from '@/components/marketing/ui';
-import { friendlyTime, platformName, type SocialPost } from '@/lib/marketing';
+import { friendlyTime, platformName, tiktokToFinish, type SocialPost } from '@/lib/marketing';
 
 const STATUS: Record<string, (when: string) => string> = {
   scheduled: (when) => `Goes out ${when}`,
@@ -15,7 +15,7 @@ const STATUS: Record<string, (when: string) => string> = {
 };
 
 export function SocialPostRow({ post }: { post: SocialPost }) {
-  const status = STATUS[post.status]?.(friendlyTime(post.publishAt, new Date())) ?? 'Getting ready';
+  const status = tiktokToFinish([post], new Date()) ? 'Finish in TikTok' : STATUS[post.status]?.(friendlyTime(post.publishAt, new Date())) ?? 'Getting ready';
   const where = post.targets.map((t) => platformName(t.platform)).join(' and ');
   return (
     <View style={styles.row}>

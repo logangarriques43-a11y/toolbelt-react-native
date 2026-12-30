@@ -273,6 +273,20 @@ export function TermsCheck({ terms, agreed, onChange }: { terms: MarketingTerms;
   );
 }
 
+/** For a free start: tapping the button is the agreement, so it says so right under it. Adding money keeps the tick box. */
+export function TermsLine({ terms, action }: { terms: MarketingTerms; action: string }) {
+  const theme = useAppTheme();
+  return (
+    <Text style={[styles.text, { color: theme.primaryText }]}>
+      {terms.accepted ? 'You agreed to the ' : `By tapping “${action}” you agree to the `}
+      <Text accessibilityRole="link" onPress={() => openPage(terms.url)} style={[styles.termsLink, { color: theme.accent }]}>
+        Marketing terms
+      </Text>
+      .
+    </Text>
+  );
+}
+
 /** The latest failure on a screen, read out by screen readers. */
 export function ActionError({ message }: { message: string }) {
   return message ? (
@@ -308,4 +322,5 @@ const styles = StyleSheet.create({
   box: { width: 22, height: 22, borderWidth: 1.5, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   boxRound: { borderRadius: 11 },
   link: { fontSize: 14, fontWeight: '600' },
+  termsLink: { fontWeight: '600', textDecorationLine: 'underline' },
 });
